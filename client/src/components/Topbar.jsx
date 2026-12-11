@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Menu, Search, LogOut, User as UserIcon, X, CheckSquare, FileText, File as FileIcon, ChevronRight, Bell } from 'lucide-react';
+﻿import React, { useState, useEffect, useRef } from 'react';
+import { Menu as MenuIcon, Search, LogOut, User as UserIcon, X, CheckSquare, FileText, File as FileIcon, ChevronRight, Bell } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { io } from 'socket.io-client';
+import { Menu, MenuItem, Divider, Typography, Box } from '@mui/material';
 
 export default function Topbar({ toggleSidebar }) {
   const { user, logout } = useAuth();
@@ -19,6 +20,17 @@ export default function Topbar({ toggleSidebar }) {
   const [notifications, setNotifications] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const socketRef = useRef(null);
+
+  // User Dropdown (MUI Menu state)
+  const [anchorEl, setAnchorEl] = useState(null);
+  const openMenu = Boolean(anchorEl);
+
+  const handleMenuClick = (event) => {
+    setAnchorEl(event.currentTarget);
+  };
+  const handleMenuClose = () => {
+    setAnchorEl(null);
+  };
 
   useEffect(() => {
     // Fetch initial notifications
@@ -40,7 +52,6 @@ export default function Topbar({ toggleSidebar }) {
 
     socketRef.current.on('new-notification', (notification) => {
       setNotifications(prev => [notification, ...prev]);
-      // Optional: Play a sound or show a toast here
     });
 
     return () => {
@@ -70,7 +81,7 @@ export default function Topbar({ toggleSidebar }) {
     if (n.link) navigate(n.link);
   };
 
-  // Search Logic (Keybinds & Debounce)
+  // Search Logic
   useEffect(() => {
     const handleKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
@@ -120,6 +131,7 @@ export default function Topbar({ toggleSidebar }) {
   }, [query]);
 
   const handleLogout = async () => {
+    handleMenuClose();
     try {
       await logout();
       navigate('/login');
@@ -143,7 +155,7 @@ export default function Topbar({ toggleSidebar }) {
             aria-expanded={false}
             className="p-2 -ml-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 md:hidden"
           >
-            <Menu className="w-6 h-6" aria-hidden="true" />
+            <MenuIcon className="w-6 h-6" aria-hidden="true" />
           </button>
           
           <button 
@@ -207,12 +219,14 @@ export default function Topbar({ toggleSidebar }) {
             )}
           </div>
 
-          <div className="dropdown">
+          {/* User Dropdown MUI Menu */}
+          <div>
             <button 
               className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-gray-800 transition-colors"
-              type="button" 
-              data-bs-toggle="dropdown" 
-              aria-expanded="false"
+              onClick={handleMenuClick}
+              aria-controls={openMenu ? 'user-menu' : undefined}
+              aria-haspopup="true"
+              aria-expanded={openMenu ? 'true' : undefined}
             >
               <div className="w-8 h-8 rounded-full bg-brand-accent/20 border border-brand-accent/50 flex items-center justify-center text-brand-accent">
                 <UserIcon className="w-5 h-5" />
@@ -221,23 +235,37 @@ export default function Topbar({ toggleSidebar }) {
                 {user?.name}
               </span>
             </button>
-            <ul className="dropdown-menu dropdown-menu-end dropdown-menu-dark bg-gray-800 border-gray-700 shadow-xl">
-              <li>
-                <div className="px-4 py-2 text-sm border-b border-gray-700">
-                  <p className="text-white font-medium">{user?.name}</p>
-                  <p className="text-gray-400 text-xs">{user?.email}</p>
-                </div>
-              </li>
-              <li>
-                <button 
-                  onClick={handleLogout}
-                  className="dropdown-item text-red-400 hover:bg-gray-700 hover:text-red-300 flex items-center gap-2 py-2"
-                >
-                  <LogOut className="w-4 h-4" />
-                  Sign out
-                </button>
-              </li>
-            </ul>
+            <Menu
+              id="user-menu"
+              anchorEl={anchorEl}
+              open={openMenu}
+              onClose={handleMenuClose}
+              transformOrigin={{ horizontal: 'right', vertical: 'top' }}
+              anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
+              sx={{ mt: 1 }}
+            >
+              <Box sx={{ px: 2, py: 1.5, minWidth: 200 }}>
+                <Typography variant="body2" sx={{ color: 'text.primary', fontWeight: 'bold' }}>
+                  {user?.name}
+                </Typography>
+                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                  {user?.email}
+                </Typography>
+              </Box>
+              <Divider />
+              <MenuItem 
+                onClick={handleLogout} 
+                sx={{ 
+                  color: 'error.main', 
+                  gap: 1.5, 
+                  py: 1.5,
+                  '&:hover': { bgcolor: 'rgba(239, 68, 68, 0.08)' } 
+                }}
+              >
+                <LogOut className="w-4 h-4" />
+                Sign out
+              </MenuItem>
+            </Menu>
           </div>
         </div>
       </header>

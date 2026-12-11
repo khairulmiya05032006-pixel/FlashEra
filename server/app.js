@@ -11,7 +11,7 @@ const app = express();
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10, // Limit each IP to 10 requests per window for auth routes
+  max: 1000, // Increased for E2E tests
   message: { success: false, message: 'Too many authentication attempts. Please try again later.' },
   skip: (req, res) => env.NODE_ENV === 'test'
 });

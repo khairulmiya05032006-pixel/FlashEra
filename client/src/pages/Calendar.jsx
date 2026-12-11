@@ -1,5 +1,25 @@
-import React, { useEffect, useState, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Calendar as CalendarIcon, Clock, Trash2, X } from 'lucide-react';
+﻿import React, { useEffect, useState, useMemo } from 'react';
+import {
+  Button,
+  IconButton,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
+  FormControlLabel,
+  Checkbox,
+  Snackbar,
+  Alert,
+  Tooltip,
+  ButtonGroup,
+  Typography,
+} from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import DeleteIcon from '@mui/icons-material/Delete';
+import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import api from '../services/api';
 
 export default function CalendarPage() {
@@ -17,6 +37,15 @@ export default function CalendarPage() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [isAllDay, setIsAllDay] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  // Delete confirm dialog
+  const [deleteDialog, setDeleteDialog] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  // Snackbar
+  const [snack, setSnack] = useState({ open: false, message: '', severity: 'success' });
+  const showSnack = (message, severity = 'success') => setSnack({ open: true, message, severity });
 
   const fetchEvents = async (date) => {
     setLoading(true);
@@ -33,7 +62,7 @@ export default function CalendarPage() {
         setEvents(res.data.data);
       }
     } catch (error) {
-      console.error('Failed to fetch events', error);
+      showSnack('Failed to fetch events', 'error');
     } finally {
       setLoading(false);
     }
@@ -51,13 +80,9 @@ export default function CalendarPage() {
     
     const days = [];
     // Padding for previous month
-    for (let i = 0; i < firstDay; i++) {
-      days.push(null);
-    }
+    for (let i = 0; i < firstDay; i++) days.push(null);
     // Days in current month
-    for (let i = 1; i <= daysCount; i++) {
-      days.push(new Date(year, month, i));
-    }
+    for (let i = 1; i <= daysCount; i++) days.push(new Date(year, month, i));
     return days;
   }, [currentDate]);
 
@@ -67,34 +92,27 @@ export default function CalendarPage() {
 
   const openModal = (dateOrEvent = null) => {
     if (dateOrEvent instanceof Date) {
-      // Create new event on specific date
       setEditingEvent(null);
       setTitle('');
       setDescription('');
-      
       const tzoffset = (new Date()).getTimezoneOffset() * 60000; 
       const localISOTime = (new Date(dateOrEvent - tzoffset)).toISOString().slice(0, -1);
-      
       setStartDate(localISOTime.slice(0, 16));
       setEndDate(localISOTime.slice(0, 16));
       setIsAllDay(false);
     } else if (dateOrEvent) {
-      // Edit existing event
       setEditingEvent(dateOrEvent);
       setTitle(dateOrEvent.title);
       setDescription(dateOrEvent.description || '');
       setIsAllDay(dateOrEvent.isAllDay);
-      
       const formatLocal = (dStr) => {
         const d = new Date(dStr);
         const tzoffset = d.getTimezoneOffset() * 60000;
         return (new Date(d.getTime() - tzoffset)).toISOString().slice(0, 16);
       };
-
       setStartDate(formatLocal(dateOrEvent.startDate));
       setEndDate(formatLocal(dateOrEvent.endDate));
     } else {
-      // Create generic new event
       setEditingEvent(null);
       setTitle('');
       setDescription('');
@@ -114,36 +132,45 @@ export default function CalendarPage() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (!title.trim()) return;
+    setSaving(true);
     try {
       const payload = {
-        title,
+        title: title.trim(),
         description,
         startDate: new Date(startDate).toISOString(),
         endDate: new Date(endDate).toISOString(),
         isAllDay
       };
-      
       if (editingEvent) {
         await api.put(`/calendar/${editingEvent._id}`, payload);
+        showSnack('Event updated');
       } else {
         await api.post('/calendar', payload);
+        showSnack('Event created');
       }
       closeModal();
       fetchEvents(currentDate);
-    } catch (error) {
-      console.error('Failed to save event', error);
-      alert('Failed to save event');
+    } catch {
+      showSnack('Failed to save event', 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleDelete = async () => {
-    if (!editingEvent || !window.confirm('Delete this event?')) return;
+  const handleDeleteConfirm = async () => {
+    if (!editingEvent) return;
+    setDeleting(true);
     try {
       await api.delete(`/calendar/${editingEvent._id}`);
+      setDeleteDialog(false);
       closeModal();
       fetchEvents(currentDate);
-    } catch (error) {
-      console.error('Failed to delete event', error);
+      showSnack('Event deleted');
+    } catch {
+      showSnack('Failed to delete event', 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -163,24 +190,28 @@ export default function CalendarPage() {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-6rem)]">
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 shrink-0">
-        <div className="flex items-center gap-4">
-          <h1 className="text-2xl font-bold text-white min-w-[200px]">
+    <div className="flex flex-col h-[calc(100vh-6rem)] space-y-6">
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 shrink-0">
+        <div className="flex flex-col md:flex-row md:items-center gap-4">
+          <Typography variant="h5" sx={{ fontWeight: 'bold', color: 'text.primary', minWidth: 200 }}>
             {currentDate.toLocaleString('default', { month: 'long', year: 'numeric' })}
-          </h1>
-          <div className="flex items-center bg-gray-800 rounded-lg border border-gray-700">
-            <button onClick={handlePrevMonth} className="p-2 hover:bg-gray-700 text-gray-300 rounded-l-lg transition-colors"><ChevronLeft className="w-5 h-5" /></button>
-            <button onClick={handleToday} className="px-4 py-2 hover:bg-gray-700 text-sm font-medium text-gray-200 border-l border-r border-gray-700 transition-colors">Today</button>
-            <button onClick={handleNextMonth} className="p-2 hover:bg-gray-700 text-gray-300 rounded-r-lg transition-colors"><ChevronRight className="w-5 h-5" /></button>
-          </div>
+          </Typography>
+          
+          <ButtonGroup variant="outlined" size="small" aria-label="Calendar navigation">
+            <Button onClick={handlePrevMonth}><ChevronLeftIcon fontSize="small" /></Button>
+            <Button onClick={handleToday} sx={{ px: 3, fontWeight: 'medium' }}>Today</Button>
+            <Button onClick={handleNextMonth}><ChevronRightIcon fontSize="small" /></Button>
+          </ButtonGroup>
         </div>
-        <button 
+        <Button 
+          variant="contained" 
+          color="primary" 
+          startIcon={<AddIcon />}
           onClick={() => openModal()}
-          className="bg-brand-accent hover:bg-[#d6b01a] text-gray-900 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 max-w-max"
+          sx={{ maxWidth: 'max-content' }}
         >
-          <Plus className="w-5 h-5" /> Add Event
-        </button>
+          Add Event
+        </Button>
       </header>
 
       {/* Calendar Grid */}
@@ -200,15 +231,15 @@ export default function CalendarPage() {
             <div 
               key={i} 
               onClick={() => date && openModal(date)}
-              className={`min-h-[100px] border-b border-r border-gray-800/50 p-2 transition-colors
+              className={`min-h-[100px] border-b border-r border-gray-800/50 p-1.5 md:p-2 transition-colors
                 ${date ? 'hover:bg-gray-800/30 cursor-pointer' : 'bg-gray-900/50'}
-                ${isToday(date) ? 'bg-brand-accent/5' : ''}
+                ${isToday(date) ? 'bg-primary-main/5' : ''}
               `}
             >
               {date && (
                 <>
-                  <div className={`text-right text-sm mb-1 ${isToday(date) ? 'text-brand-accent font-bold' : 'text-gray-400'}`}>
-                    <span className={isToday(date) ? 'bg-brand-accent text-gray-900 w-7 h-7 inline-flex items-center justify-center rounded-full' : ''}>
+                  <div className={`text-right text-sm mb-1 ${isToday(date) ? 'text-primary-main font-bold' : 'text-gray-400'}`}>
+                    <span className={isToday(date) ? 'bg-primary-main text-gray-900 w-7 h-7 inline-flex items-center justify-center rounded-full' : ''}>
                       {date.getDate()}
                     </span>
                   </div>
@@ -217,7 +248,7 @@ export default function CalendarPage() {
                       <div 
                         key={e._id}
                         onClick={(ev) => { ev.stopPropagation(); openModal(e); }}
-                        className={`text-xs px-2 py-1 rounded truncate transition-colors ${e.linkedMeetingId ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`}
+                        className={`text-xs px-1.5 py-1 rounded truncate transition-colors ${e.linkedMeetingId ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`}
                         title={e.title}
                       >
                         {!e.isAllDay && <span className="mr-1 opacity-70">{new Date(e.startDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>}
@@ -233,110 +264,123 @@ export default function CalendarPage() {
       </div>
 
       {/* Event Modal */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-          <div className="bg-gray-900 border border-gray-700 rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-800 flex justify-between items-center bg-gray-800/50">
-              <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                <CalendarIcon className="w-5 h-5 text-brand-accent" />
-                {editingEvent ? 'Edit Event' : 'New Event'}
-              </h2>
-              <button onClick={closeModal} className="text-gray-400 hover:text-white transition-colors">
-                <X className="w-5 h-5" />
-              </button>
+      <Dialog 
+        open={showModal} 
+        onClose={closeModal}
+        maxWidth="sm"
+        fullWidth
+        aria-labelledby="event-dialog-title"
+      >
+        <form onSubmit={handleSave}>
+          <DialogTitle id="event-dialog-title" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <CalendarMonthIcon sx={{ color: 'primary.main' }} />
+            {editingEvent ? 'Edit Event' : 'New Event'}
+          </DialogTitle>
+          <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, pt: '20px !important' }}>
+            <TextField 
+              label="Title" 
+              required 
+              autoFocus 
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              fullWidth
+            />
+            <TextField 
+              label="Description" 
+              multiline 
+              minRows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Optional details..."
+              fullWidth
+            />
+            <FormControlLabel
+              control={
+                <Checkbox 
+                  checked={isAllDay} 
+                  onChange={(e) => setIsAllDay(e.target.checked)} 
+                  color="primary"
+                />
+              }
+              label="All Day Event"
+            />
+            <div className="grid grid-cols-2 gap-4">
+              <TextField 
+                label="Start Date" 
+                type={isAllDay ? "date" : "datetime-local"} 
+                required
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                InputLabelProps={{ shrink: true }}
+                inputProps={{ style: { colorScheme: 'dark' } }}
+              />
+              <TextField 
+                label="End Date" 
+                type={isAllDay ? "date" : "datetime-local"} 
+                required
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                InputLabelProps={{ shrink: true }}
+                inputProps={{ style: { colorScheme: 'dark' } }}
+              />
             </div>
-            
-            <form onSubmit={handleSave} className="p-6 space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-1">Title</label>
-                <input 
-                  type="text" 
-                  required
-                  className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-4 py-2 focus:outline-none focus:border-brand-accent"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Event title..."
-                />
-              </div>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2, justifyContent: 'space-between' }}>
+            {editingEvent ? (
+              <Button 
+                onClick={() => setDeleteDialog(true)} 
+                color="error" 
+                startIcon={<DeleteIcon />}
+              >
+                Delete
+              </Button>
+            ) : <div />}
+            <div className="flex gap-2">
+              <Button onClick={closeModal} color="inherit" disabled={saving}>Cancel</Button>
+              <Button 
+                type="submit" 
+                variant="contained" 
+                color="primary" 
+                disabled={saving}
+              >
+                {saving ? 'Saving...' : 'Save Event'}
+              </Button>
+            </div>
+          </DialogActions>
+        </form>
+      </Dialog>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-1">Description</label>
-                <textarea 
-                  className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-4 py-2 focus:outline-none focus:border-brand-accent min-h-[80px]"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Optional details..."
-                />
-              </div>
+      {/* Delete Confirm Dialog */}
+      <Dialog 
+        open={deleteDialog} 
+        onClose={() => setDeleteDialog(false)}
+        maxWidth="xs"
+        fullWidth
+        aria-labelledby="del-dialog-title"
+      >
+        <DialogTitle id="del-dialog-title">Delete Event?</DialogTitle>
+        <DialogContent>
+          <Typography color="text.secondary">This event will be permanently deleted.</Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleteDialog(false)} color="inherit" disabled={deleting}>Cancel</Button>
+          <Button onClick={handleDeleteConfirm} color="error" variant="contained" disabled={deleting}>
+            {deleting ? 'Deleting...' : 'Delete'}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
-              <div className="flex items-center gap-2 py-2">
-                <input 
-                  type="checkbox" 
-                  id="allDay"
-                  checked={isAllDay}
-                  onChange={(e) => setIsAllDay(e.target.checked)}
-                  className="w-4 h-4 rounded border-gray-600 bg-gray-700 text-brand-accent focus:ring-brand-accent focus:ring-offset-gray-900"
-                />
-                <label htmlFor="allDay" className="text-sm font-medium text-gray-300 cursor-pointer">All Day Event</label>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-1 flex items-center gap-1">
-                    <Clock className="w-3 h-3" /> Start
-                  </label>
-                  <input 
-                    type={isAllDay ? "date" : "datetime-local"} 
-                    required
-                    className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand-accent [color-scheme:dark]"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-1 flex items-center gap-1">
-                    <Clock className="w-3 h-3" /> End
-                  </label>
-                  <input 
-                    type={isAllDay ? "date" : "datetime-local"} 
-                    required
-                    className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand-accent [color-scheme:dark]"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="pt-6 flex justify-between items-center border-t border-gray-800">
-                {editingEvent ? (
-                  <button 
-                    type="button" 
-                    onClick={handleDelete}
-                    className="text-red-400 hover:text-red-300 text-sm font-medium flex items-center gap-1 transition-colors"
-                  >
-                    <Trash2 className="w-4 h-4" /> Delete
-                  </button>
-                ) : <div></div>}
-                <div className="flex gap-3">
-                  <button 
-                    type="button" 
-                    onClick={closeModal}
-                    className="px-4 py-2 text-sm font-medium text-gray-300 hover:text-white transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button 
-                    type="submit" 
-                    className="bg-brand-accent hover:bg-[#d6b01a] text-gray-900 px-5 py-2 rounded-lg text-sm font-bold transition-colors"
-                  >
-                    Save Event
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* Snackbar */}
+      <Snackbar 
+        open={snack.open} 
+        autoHideDuration={3500} 
+        onClose={() => setSnack(s => ({ ...s, open: false }))}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert severity={snack.severity} variant="standard" sx={{ minWidth: 280 }} onClose={() => setSnack(s => ({ ...s, open: false }))}>
+          {snack.message}
+        </Alert>
+      </Snackbar>
     </div>
   );
 }

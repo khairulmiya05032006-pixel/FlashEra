@@ -1,15 +1,64 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { UploadCloud, File, FileText, Image as ImageIcon, FileSpreadsheet, Download, Trash2, Search, Folder, Plus, ChevronRight, X } from 'lucide-react';
+﻿import React, { useEffect, useState, useRef, useCallback } from 'react';
+import {
+  Button,
+  IconButton,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
+  Snackbar,
+  Alert,
+  Tooltip,
+  InputAdornment,
+  Skeleton,
+  Typography,
+  Breadcrumbs,
+  Link,
+  Card,
+  CardActionArea,
+  CardContent,
+} from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
+import SearchIcon from '@mui/icons-material/Search';
+import DeleteIcon from '@mui/icons-material/Delete';
+import DownloadIcon from '@mui/icons-material/Download';
+import FolderIcon from '@mui/icons-material/Folder';
+import CreateNewFolderIcon from '@mui/icons-material/CreateNewFolder';
+import CloudUploadIcon from '@mui/icons-material/CloudUpload';
+import NavigateNextIcon from '@mui/icons-material/NavigateNext';
+import { File, FileText, Image as ImageIcon, FileSpreadsheet } from 'lucide-react';
 import api from '../services/api';
+
+function DocumentSkeleton() {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+      {[1, 2, 3, 4].map(i => (
+        <Card key={i} sx={{ bgcolor: 'grey.900', border: '1px solid', borderColor: 'divider' }}>
+          <CardContent sx={{ p: 2 }}>
+            <div className="flex items-center gap-3 mb-4">
+              <Skeleton variant="rounded" width={40} height={40} />
+              <div className="flex-1">
+                <Skeleton variant="text" width="80%" height={24} />
+                <Skeleton variant="text" width="50%" height={16} />
+              </div>
+            </div>
+            <Skeleton variant="text" width="30%" height={16} />
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
 
 export default function Documents() {
   const [documents, setDocuments] = useState([]);
   const [folders, setFolders] = useState([]);
-  const [currentFolder, setCurrentFolder] = useState(null); // null = root
+  const [currentFolder, setCurrentFolder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   
-  const [maxFileSize, setMaxFileSize] = useState(26214400); // 25MB fallback
+  const [maxFileSize, setMaxFileSize] = useState(26214400);
 
   // Upload states
   const [isDragging, setIsDragging] = useState(false);
@@ -19,22 +68,27 @@ export default function Documents() {
   // Folder modal
   const [showFolderModal, setShowFolderModal] = useState(false);
   const [folderName, setFolderName] = useState('');
+  const [savingFolder, setSavingFolder] = useState(false);
+
+  // Delete Confirm Dialog (Reusable)
+  const [deleteDialog, setDeleteDialog] = useState({ open: false, type: '', id: null });
+  const [deleting, setDeleting] = useState(false);
+
+  // Snackbar
+  const [snack, setSnack] = useState({ open: false, message: '', severity: 'success' });
+  const showSnack = (message, severity = 'success') => setSnack({ open: true, message, severity });
 
   const fetchConfig = async () => {
     try {
       const res = await api.get('/config');
-      if (res.data.success) {
-        setMaxFileSize(res.data.data.maxFileSize);
-      }
+      if (res.data.success) setMaxFileSize(res.data.data.maxFileSize);
     } catch (e) {}
   };
 
   const fetchFolders = async () => {
     try {
       const res = await api.get('/folders');
-      if (res.data.success) {
-        setFolders(res.data.data);
-      }
+      if (res.data.success) setFolders(res.data.data);
     } catch (e) {}
   };
 
@@ -46,11 +100,9 @@ export default function Documents() {
       else url += `&folderId=null`;
 
       const res = await api.get(url);
-      if (res.data.success) {
-        setDocuments(res.data.data.documents);
-      }
-    } catch (error) {
-      console.error('Failed to fetch documents', error);
+      if (res.data.success) setDocuments(res.data.data.documents);
+    } catch {
+      showSnack('Failed to fetch documents', 'error');
     } finally {
       setLoading(false);
     }
@@ -69,23 +121,40 @@ export default function Documents() {
   const handleCreateFolder = async (e) => {
     e.preventDefault();
     if (!folderName.trim()) return;
+    setSavingFolder(true);
     try {
-      await api.post('/folders', { name: folderName });
+      await api.post('/folders', { name: folderName.trim() });
       setFolderName('');
       setShowFolderModal(false);
       fetchFolders();
-    } catch (e) {}
+      showSnack('Folder created');
+    } catch {
+      showSnack('Failed to create folder', 'error');
+    } finally {
+      setSavingFolder(false);
+    }
   };
 
-  const handleDeleteFolder = async (id, e) => {
-    e.stopPropagation();
-    if (!window.confirm('Delete folder? Documents will be preserved in root.')) return;
+  const handleDeleteConfirm = async () => {
+    setDeleting(true);
     try {
-      await api.delete(`/folders/${id}`);
-      if (currentFolder === id) setCurrentFolder(null);
-      fetchFolders();
-      fetchDocuments();
-    } catch (e) {}
+      if (deleteDialog.type === 'folder') {
+        await api.delete(`/folders/${deleteDialog.id}`);
+        if (currentFolder === deleteDialog.id) setCurrentFolder(null);
+        fetchFolders();
+        fetchDocuments();
+        showSnack('Folder deleted');
+      } else if (deleteDialog.type === 'document') {
+        await api.delete(`/documents/${deleteDialog.id}`);
+        fetchDocuments();
+        showSnack('Document deleted');
+      }
+      setDeleteDialog({ open: false, type: '', id: null });
+    } catch {
+      showSnack(`Failed to delete ${deleteDialog.type}`, 'error');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleDragOver = (e) => { e.preventDefault(); setIsDragging(true); };
@@ -106,16 +175,13 @@ export default function Documents() {
 
   const handleUpload = async (file) => {
     if (file.size > maxFileSize) {
-      alert(`File exceeds ${formatSize(maxFileSize)} limit.`);
+      showSnack(`File exceeds ${formatSize(maxFileSize)} limit.`, 'error');
       return;
     }
-
     const formData = new FormData();
     formData.append('file', file);
     formData.append('title', file.name);
-    if (currentFolder) {
-      formData.append('folderId', currentFolder);
-    }
+    if (currentFolder) formData.append('folderId', currentFolder);
 
     setUploading(true);
     try {
@@ -123,22 +189,12 @@ export default function Documents() {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       fetchDocuments();
+      showSnack('File uploaded successfully');
     } catch (error) {
-      console.error('Upload failed', error);
-      alert('Upload failed: ' + (error.response?.data?.message || 'Unknown error'));
+      showSnack('Upload failed: ' + (error.response?.data?.message || 'Unknown error'), 'error');
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-  };
-
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this document permanently?')) return;
-    try {
-      await api.delete(`/documents/${id}`);
-      fetchDocuments();
-    } catch (error) {
-      console.error('Delete failed', error);
     }
   };
 
@@ -160,49 +216,78 @@ export default function Documents() {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   };
 
+  const currentFolderName = currentFolder ? folders.find(f => f._id === currentFolder)?.name : '';
+
   return (
     <div className="space-y-6">
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Documents</h1>
-          <div className="flex items-center gap-2 mt-1 text-gray-400">
-            <button onClick={() => setCurrentFolder(null)} className={`hover:text-white ${!currentFolder ? 'font-bold text-white' : ''}`}>Root</button>
+          <Typography variant="h5" sx={{ fontWeight: 'bold', color: 'text.primary' }}>
+            Documents
+          </Typography>
+          <Breadcrumbs 
+            separator={<NavigateNextIcon fontSize="small" />} 
+            aria-label="breadcrumb"
+            sx={{ mt: 0.5, color: 'text.secondary' }}
+          >
+            <Link 
+              underline="hover" 
+              color={!currentFolder ? 'text.primary' : 'inherit'} 
+              sx={{ cursor: 'pointer', fontWeight: !currentFolder ? 'bold' : 'normal' }}
+              onClick={() => setCurrentFolder(null)}
+            >
+              Root
+            </Link>
             {currentFolder && (
-              <>
-                <ChevronRight className="w-4 h-4" />
-                <span className="font-bold text-white">{folders.find(f => f._id === currentFolder)?.name}</span>
-              </>
+              <Typography color="text.primary" fontWeight="bold">
+                {currentFolderName}
+              </Typography>
             )}
-          </div>
+          </Breadcrumbs>
         </div>
-        <button 
+        <Button 
+          variant="contained" 
+          color="primary" 
+          startIcon={<CreateNewFolderIcon />}
           onClick={() => setShowFolderModal(true)}
-          className="bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 max-w-max"
+          sx={{ maxWidth: 'max-content', bgcolor: 'grey.800', color: 'text.primary', '&:hover': { bgcolor: 'grey.700' } }}
         >
-          <Plus className="w-5 h-5" /> New Folder
-        </button>
+          New Folder
+        </Button>
       </header>
 
       {/* Folders row (only show in root) */}
       {!currentFolder && !search && folders.length > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
           {folders.map(f => (
-            <div 
+            <Card 
               key={f._id} 
-              onClick={() => setCurrentFolder(f._id)}
-              className="bg-gray-800/50 border border-gray-700 rounded-xl p-3 flex items-center justify-between cursor-pointer hover:bg-gray-700 transition-colors group"
+              sx={{ bgcolor: 'grey.900', border: '1px solid', borderColor: 'divider', transition: '0.2s', '&:hover': { bgcolor: 'grey.800' } }}
             >
-              <div className="flex items-center gap-2 min-w-0">
-                <Folder className="w-5 h-5 text-brand-accent shrink-0" />
-                <span className="text-sm font-medium text-white truncate">{f.name}</span>
-              </div>
-              <button 
-                onClick={(e) => handleDeleteFolder(f._id, e)}
-                className="opacity-0 group-hover:opacity-100 p-1 text-gray-400 hover:text-red-400 transition-all"
+              <CardActionArea 
+                onClick={() => setCurrentFolder(f._id)}
+                sx={{ height: '100%', display: 'flex', px: 2, py: 1.5, justifyContent: 'space-between', alignItems: 'center' }}
               >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <FolderIcon sx={{ color: 'primary.main', fontSize: 20 }} />
+                  <Typography variant="body2" sx={{ fontWeight: 'medium', truncate: true, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {f.name}
+                  </Typography>
+                </div>
+                <Tooltip title="Delete Folder">
+                  <IconButton 
+                    size="small" 
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setDeleteDialog({ open: true, type: 'folder', id: f._id });
+                    }}
+                    sx={{ p: 0.5, ml: 1, color: 'text.secondary', '&:hover': { color: 'error.main' } }}
+                  >
+                    <DeleteIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              </CardActionArea>
+            </Card>
           ))}
         </div>
       )}
@@ -214,106 +299,165 @@ export default function Documents() {
         onDrop={handleDrop}
         onClick={() => fileInputRef.current?.click()}
         className={`border-2 border-dashed rounded-xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${
-          isDragging ? 'border-brand-accent bg-brand-accent/5' : 'border-gray-700 bg-gray-800/50 hover:bg-gray-800 hover:border-gray-600'
+          isDragging ? 'border-primary-main bg-primary-main/5' : 'border-gray-700 bg-gray-800/50 hover:bg-gray-800 hover:border-gray-600'
         }`}
       >
-        <input 
-          type="file" 
-          className="hidden" 
-          ref={fileInputRef} 
-          onChange={handleFileSelect}
-        />
-        <UploadCloud className={`w-10 h-10 mb-2 ${isDragging ? 'text-brand-accent' : 'text-gray-500'}`} />
-        <h3 className="text-base font-bold text-white mb-1">
+        <input type="file" className="hidden" ref={fileInputRef} onChange={handleFileSelect} />
+        <CloudUploadIcon sx={{ fontSize: 48, mb: 1, color: isDragging ? 'primary.main' : 'text.secondary' }} />
+        <Typography variant="subtitle1" fontWeight="bold" color="text.primary" gutterBottom>
           {uploading ? 'Uploading...' : 'Click or Drag files to upload'}
-        </h3>
-        <p className="text-gray-500 text-xs">Max size: {formatSize(maxFileSize)}</p>
+        </Typography>
+        <Typography variant="caption" color="text.secondary">
+          Max size: {formatSize(maxFileSize)}
+        </Typography>
       </div>
 
-      <div className="relative w-full md:w-96">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
-        <input 
-          type="text" 
+      <div className="w-full md:w-96">
+        <TextField 
           placeholder="Search documents..." 
-          className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg pl-10 pr-4 py-2 focus:outline-none focus:border-brand-accent transition-colors"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          fullWidth
+          size="small"
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchIcon fontSize="small" sx={{ color: 'text.disabled' }} />
+              </InputAdornment>
+            ),
+          }}
         />
       </div>
 
       {loading ? (
-        <div className="flex justify-center p-12">
-          <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-accent border-b-2"></div>
-        </div>
+        <DocumentSkeleton />
       ) : documents.length === 0 ? (
         <div className="bg-gray-800/50 border border-gray-700 rounded-xl p-12 text-center">
           <File className="w-12 h-12 text-gray-600 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-gray-300">No documents found</h3>
-          <p className="text-gray-500 mt-2">Upload a file to get started.</p>
+          <Typography variant="h6" color="text.secondary" gutterBottom>
+            No documents found
+          </Typography>
+          <Typography variant="body2" color="text.disabled">
+            Upload a file to get started.
+          </Typography>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {documents.map(doc => (
-            <div key={doc._id} className="bg-gray-800 border border-gray-700 rounded-xl p-4 flex flex-col group transition-all hover:border-gray-500 hover:shadow-lg relative overflow-hidden">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="p-2 bg-gray-900 rounded-lg shrink-0">
-                  {getFileIcon(doc.fileType)}
+            <Card key={doc._id} sx={{ bgcolor: 'grey.900', border: '1px solid', borderColor: 'divider', display: 'flex', flexDirection: 'column', transition: '0.2s', '&:hover': { borderColor: 'grey.500', boxShadow: 4 }, overflow: 'hidden' }}>
+              <CardContent sx={{ p: 2, flex: 1 }}>
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="p-2 bg-gray-950 rounded-lg shrink-0">
+                    {getFileIcon(doc.fileType)}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <Typography variant="body2" fontWeight="bold" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={doc.originalName}>
+                      {doc.originalName}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {formatSize(doc.size)} • {doc.fileType}
+                    </Typography>
+                  </div>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="font-semibold text-white truncate text-sm" title={doc.originalName}>{doc.originalName}</h3>
-                  <p className="text-xs text-gray-500 truncate">{formatSize(doc.size)} • {doc.fileType}</p>
+              </CardContent>
+              <div className="px-2 pb-2 pt-1 border-t border-gray-800/50 flex justify-between items-center bg-gray-900/30">
+                <Typography variant="caption" color="text.secondary" sx={{ pl: 1 }}>
+                  {new Date(doc.createdAt).toLocaleDateString()}
+                </Typography>
+                <div className="flex gap-0.5 opacity-60 hover:opacity-100 transition-opacity">
+                  <Tooltip title="Download">
+                    <IconButton 
+                      size="small" 
+                      component="a" 
+                      href={`/api/documents/${doc._id}/download`} 
+                      download
+                      sx={{ color: 'text.secondary' }}
+                    >
+                      <DownloadIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                  <Tooltip title="Delete">
+                    <IconButton 
+                      size="small" 
+                      onClick={() => setDeleteDialog({ open: true, type: 'document', id: doc._id })}
+                      sx={{ color: 'text.secondary', '&:hover': { color: 'error.main', bgcolor: 'rgba(239,68,68,0.08)' } }}
+                    >
+                      <DeleteIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
                 </div>
               </div>
-              
-              <div className="mt-auto pt-3 border-t border-gray-700/50 flex justify-between items-center text-xs text-gray-400">
-                <span>{new Date(doc.createdAt).toLocaleDateString()}</span>
-                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <a 
-                    href={`/api/documents/${doc._id}/download`} 
-                    download
-                    className="p-1.5 hover:bg-gray-700 hover:text-white rounded text-gray-300 transition-colors flex items-center justify-center" 
-                    title="Download"
-                  >
-                    <Download className="w-4 h-4" />
-                  </a>
-                  <button onClick={() => handleDelete(doc._id)} className="p-1.5 hover:bg-gray-700 hover:text-red-400 rounded text-gray-300 transition-colors" title="Delete">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
+            </Card>
           ))}
         </div>
       )}
 
-      {/* Folder Modal */}
-      {showFolderModal && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-          <div className="bg-gray-900 border border-gray-700 rounded-xl shadow-2xl w-full max-w-sm overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-800 flex justify-between items-center">
-              <h2 className="text-xl font-bold text-white">New Folder</h2>
-              <button onClick={() => setShowFolderModal(false)} className="text-gray-400 hover:text-white"><X className="w-5 h-5"/></button>
-            </div>
-            <form onSubmit={handleCreateFolder} className="p-6 space-y-4">
-              <div>
-                <input 
-                  type="text" 
-                  autoFocus
-                  required
-                  placeholder="Folder Name"
-                  className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-4 py-2 focus:outline-none focus:border-brand-accent"
-                  value={folderName}
-                  onChange={(e) => setFolderName(e.target.value)}
-                />
-              </div>
-              <div className="pt-2 flex justify-end gap-3">
-                <button type="button" onClick={() => setShowFolderModal(false)} className="px-4 py-2 text-gray-300 hover:text-white">Cancel</button>
-                <button type="submit" className="bg-brand-accent hover:bg-[#d6b01a] text-gray-900 px-6 py-2 rounded-lg font-medium">Create</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* New Folder Dialog */}
+      <Dialog 
+        open={showFolderModal} 
+        onClose={() => setShowFolderModal(false)}
+        maxWidth="xs"
+        fullWidth
+        aria-labelledby="folder-dialog-title"
+      >
+        <form onSubmit={handleCreateFolder}>
+          <DialogTitle id="folder-dialog-title" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <CreateNewFolderIcon sx={{ color: 'primary.main' }} />
+            New Folder
+          </DialogTitle>
+          <DialogContent sx={{ pt: '16px !important' }}>
+            <TextField 
+              label="Folder Name" 
+              required 
+              autoFocus 
+              value={folderName}
+              onChange={(e) => setFolderName(e.target.value)}
+              fullWidth
+            />
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={() => setShowFolderModal(false)} color="inherit" disabled={savingFolder}>Cancel</Button>
+            <Button type="submit" variant="contained" color="primary" disabled={savingFolder}>
+              {savingFolder ? 'Creating...' : 'Create'}
+            </Button>
+          </DialogActions>
+        </form>
+      </Dialog>
+
+      {/* Reusable Delete Confirm Dialog */}
+      <Dialog 
+        open={deleteDialog.open} 
+        onClose={() => setDeleteDialog({ open: false, type: '', id: null })}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>Delete {deleteDialog.type}?</DialogTitle>
+        <DialogContent>
+          <Typography color="text.secondary">
+            {deleteDialog.type === 'folder' 
+              ? 'Are you sure? Documents inside this folder will be moved to the root.'
+              : 'This document will be permanently deleted.'}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleteDialog({ open: false, type: '', id: null })} color="inherit" disabled={deleting}>Cancel</Button>
+          <Button onClick={handleDeleteConfirm} color="error" variant="contained" disabled={deleting}>
+            {deleting ? 'Deleting...' : 'Delete'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Snackbar */}
+      <Snackbar 
+        open={snack.open} 
+        autoHideDuration={3500} 
+        onClose={() => setSnack(s => ({ ...s, open: false }))}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert severity={snack.severity} variant="standard" sx={{ minWidth: 280 }} onClose={() => setSnack(s => ({ ...s, open: false }))}>
+          {snack.message}
+        </Alert>
+      </Snackbar>
     </div>
   );
 }

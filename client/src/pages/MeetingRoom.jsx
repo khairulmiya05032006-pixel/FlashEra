@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
-import { Mic, MicOff, Video as VideoIcon, VideoOff, PhoneOff, MonitorUp, MonitorX, MessageSquare } from 'lucide-react';
+import { Mic, MicOff, Video as VideoIcon, VideoOff, PhoneOff, MonitorUp, MonitorX, MessageSquare, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 
@@ -27,12 +27,14 @@ export default function MeetingRoom() {
   const socketRef = useRef();
   const localVideoRef = useRef();
   const peersRef = useRef({});
+  const participantNamesRef = useRef({});
   const localStreamRef = useRef();
   const screenStreamRef = useRef();
   const iceServersRef = useRef([]);
 
   // UI state for remote videos
   const [remoteStreams, setRemoteStreams] = useState([]);
+  const [remoteMediaStates, setRemoteMediaStates] = useState({});
 
   // Fetch ICE servers and meeting data
   useEffect(() => {
@@ -80,6 +82,11 @@ export default function MeetingRoom() {
   const startLocalStream = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      if (localStreamRef.current) {
+        // Stop the new stream if we already have one (StrictMode)
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
       localStreamRef.current = stream;
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream;
@@ -94,9 +101,15 @@ export default function MeetingRoom() {
   };
 
   const connectSocket = () => {
+    if (socketRef.current) return; // Prevent double initialization in StrictMode
     socketRef.current = io('/', { path: '/socket.io' }); // Rely on Vite proxy in dev, same origin in prod
 
     socketRef.current.emit('join-room', roomCode, { id: user._id, name: user.name });
+    
+    // Broadcast our initial media state
+    setTimeout(() => {
+      socketRef.current.emit('media-state', roomCode, { isVideoOff, isMuted });
+    }, 1000);
 
     socketRef.current.on('room-full', () => {
       setError('Room is full (max 6 participants).');
@@ -105,13 +118,15 @@ export default function MeetingRoom() {
 
     socketRef.current.on('room-participants', (participants) => {
       participants.forEach(p => {
+        if (p.name) participantNamesRef.current[p.id] = p.name;
         createPeerConnection(p.id, true);
       });
     });
 
     socketRef.current.on('participant-joined', (socketId, profile) => {
+      if (profile && profile.name) participantNamesRef.current[socketId] = profile.name;
       createPeerConnection(socketId, false);
-      addMessage({ system: true, text: `${profile.name} joined the room.` });
+      addMessage({ system: true, text: `${profile?.name || 'Unknown'} joined the room.` });
     });
 
     socketRef.current.on('participant-left', (socketId) => {
@@ -150,6 +165,10 @@ export default function MeetingRoom() {
   };
 
   const createPeerConnection = (socketId, isInitiator) => {
+    if (peersRef.current[socketId]) {
+      return peersRef.current[socketId];
+    }
+    
     const pc = new RTCPeerConnection({ iceServers: iceServersRef.current });
     peersRef.current[socketId] = pc;
 
@@ -169,15 +188,21 @@ export default function MeetingRoom() {
       setRemoteStreams(prev => {
         const existing = prev.find(s => s.socketId === socketId);
         if (existing) return prev; // Stream already added
-        return [...prev, { socketId, stream: event.streams[0] }];
+        return [...prev, { socketId, name: participantNamesRef.current[socketId], stream: event.streams[0] }];
       });
     };
 
     if (isInitiator) {
-      pc.createOffer().then(offer => {
-        pc.setLocalDescription(offer);
-        socketRef.current.emit('offer', socketId, offer);
-      });
+      const initOffer = async () => {
+        try {
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          socketRef.current.emit('offer', socketId, offer);
+        } catch (err) {
+          console.error("Offer creation error:", err);
+        }
+      };
+      initOffer();
     }
 
     return pc;
@@ -337,19 +362,29 @@ export default function MeetingRoom() {
           </div>
 
           {/* Remote Videos */}
-          {remoteStreams.map((rs, idx) => (
-            <div key={rs.socketId} className="relative bg-gray-800 rounded-lg overflow-hidden flex items-center justify-center">
+          {remoteStreams.map((rs, idx) => {
+            const state = remoteMediaStates[rs.socketId] || {};
+            const displayName = rs.name || `Participant ${idx + 1}`;
+            return (
+            <div key={rs.socketId} className="relative bg-gray-800 rounded-lg overflow-hidden flex items-center justify-center shadow-lg">
               <video 
                 autoPlay 
                 playsInline 
-                ref={el => { if (el) el.srcObject = rs.stream; }}
-                className="w-full h-full object-cover"
+                ref={el => { if (el && el.srcObject !== rs.stream) el.srcObject = rs.stream; }}
+                className={`w-full h-full object-cover ${state.isVideoOff ? 'hidden' : 'block'}`}
               />
-              <div className="absolute bottom-3 left-3 bg-black/60 px-2 py-1 rounded text-white text-sm font-medium backdrop-blur-sm">
-                Participant {idx + 1}
+              {state.isVideoOff && (
+                <div className="absolute inset-0 flex items-center justify-center bg-gray-800">
+                  <div className="w-20 h-20 bg-gray-700 rounded-full flex items-center justify-center text-3xl font-bold text-gray-400 uppercase">
+                    {displayName.charAt(0)}
+                  </div>
+                </div>
+              )}
+              <div className="absolute bottom-3 left-3 bg-black/60 px-2 py-1 rounded text-white text-sm font-medium backdrop-blur-sm flex items-center gap-2">
+                {displayName} {state.isMuted && <MicOff className="w-3 h-3 text-red-400" />}
               </div>
             </div>
-          ))}
+          )})}
         </div>
 
         {/* Controls */}

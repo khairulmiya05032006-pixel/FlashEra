@@ -39,4 +39,17 @@ meetingSchema.index({ title: 'text', description: 'text' });
 // Performance indexes
 meetingSchema.index({ userId: 1, scheduledAt: 1 });
 
+// Hide internal roomCode and expose meetingCode
+meetingSchema.virtual('meetingCode').get(function () {
+  return this.roomCode;
+});
+
+meetingSchema.set('toJSON', {
+  virtuals: true,
+  transform: function (doc, ret) {
+    delete ret.roomCode;
+    return ret;
+  },
+});
+
 module.exports = mongoose.model('Meeting', meetingSchema);

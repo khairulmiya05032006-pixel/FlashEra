@@ -1,44 +1,64 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+﻿import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Bold, Italic, Underline, Strikethrough, Heading1, Heading2, Save, Trash2, CheckCircle2, Wand2, ListTodo, X } from 'lucide-react';
+import {
+  Button,
+  IconButton,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  CircularProgress,
+  Alert,
+  Tooltip,
+} from '@mui/material';
+import DeleteIcon from '@mui/icons-material/Delete';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
+import ChecklistIcon from '@mui/icons-material/Checklist';
+import SaveIcon from '@mui/icons-material/Save';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import { Bold, Italic, Underline, Strikethrough, Heading1, Heading2 } from 'lucide-react';
 import api from '../services/api';
 
+// ── Color palette (preserved exactly) ────────────────────────────────────────
 const colorOptions = [
   { name: 'default', hex: '#1f2937' },
-  { name: 'red', hex: '#7f1d1d' },
-  { name: 'blue', hex: '#1e3a8a' },
-  { name: 'green', hex: '#14532d' },
-  { name: 'yellow', hex: '#713f12' },
+  { name: 'red',     hex: '#7f1d1d' },
+  { name: 'blue',    hex: '#1e3a8a' },
+  { name: 'green',   hex: '#14532d' },
+  { name: 'yellow',  hex: '#713f12' },
 ];
 
 const colorClasses = {
   default: 'bg-gray-800 text-gray-100',
-  red: 'bg-red-900/40 text-red-100',
-  blue: 'bg-blue-900/40 text-blue-100',
-  green: 'bg-green-900/40 text-green-100',
-  yellow: 'bg-yellow-900/40 text-yellow-100',
+  red:     'bg-red-900/40 text-red-100',
+  blue:    'bg-blue-900/40 text-blue-100',
+  green:   'bg-green-900/40 text-green-100',
+  yellow:  'bg-yellow-900/40 text-yellow-100',
 };
 
 export default function NoteEditor() {
   const { id } = useParams();
   const navigate = useNavigate();
-  
-  const [title, setTitle] = useState('');
+
+  const [title, setTitle]     = useState('');
   const [content, setContent] = useState('');
-  const [color, setColor] = useState('default');
-  
+  const [color, setColor]     = useState('default');
   const [loading, setLoading] = useState(true);
-  const [saveState, setSaveState] = useState('idle'); 
+  const [saveState, setSaveState] = useState('idle');
   const editorRef = useRef(null);
-  
   const initialLoadDone = useRef(false);
 
-  // AI Modal States
+  // AI Modal
   const [showAiModal, setShowAiModal] = useState(false);
-  const [aiMode, setAiMode] = useState(''); // 'summarize' or 'tasks'
+  const [aiMode, setAiMode]     = useState('');
   const [aiLoading, setAiLoading] = useState(false);
-  const [aiResult, setAiResult] = useState(null);
-  const [aiError, setAiError] = useState('');
+  const [aiResult, setAiResult]   = useState(null);
+  const [aiError, setAiError]     = useState('');
+
+  // Delete confirm dialog
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     const fetchNote = async () => {
@@ -53,8 +73,7 @@ export default function NoteEditor() {
           }
           initialLoadDone.current = true;
         }
-      } catch (error) {
-        console.error('Failed to load note', error);
+      } catch {
         navigate('/notes');
       } finally {
         setLoading(false);
@@ -63,27 +82,20 @@ export default function NoteEditor() {
     fetchNote();
   }, [id, navigate]);
 
-  const saveNote = useCallback(async (currentTitle, currentContent, currentColor) => {
+  const saveNote = useCallback(async (t, c, col) => {
     setSaveState('saving');
     try {
-      await api.put(`/notes/${id}`, {
-        title: currentTitle,
-        content: currentContent,
-        color: currentColor
-      });
+      await api.put(`/notes/${id}`, { title: t, content: c, color: col });
       setSaveState('saved');
       setTimeout(() => setSaveState('idle'), 2000);
-    } catch (error) {
-      console.error('Failed to save note', error);
+    } catch {
       setSaveState('error');
     }
   }, [id]);
 
   useEffect(() => {
     if (!initialLoadDone.current) return;
-    const delay = setTimeout(() => {
-      saveNote(title, content, color);
-    }, 1500);
+    const delay = setTimeout(() => saveNote(title, content, color), 1500);
     return () => clearTimeout(delay);
   }, [title, content, color, saveNote]);
 
@@ -96,13 +108,15 @@ export default function NoteEditor() {
     if (editorRef.current) setContent(editorRef.current.innerHTML);
   };
 
-  const handleDelete = async () => {
-    if (!window.confirm('Delete this note?')) return;
+  // Delete
+  const handleDeleteConfirm = async () => {
+    setDeleting(true);
     try {
       await api.delete(`/notes/${id}`);
       navigate('/notes');
-    } catch (error) {
-      console.error('Failed to delete note', error);
+    } catch {
+      setDeleting(false);
+      setShowDeleteDialog(false);
     }
   };
 
@@ -111,22 +125,19 @@ export default function NoteEditor() {
     return doc.body.textContent || '';
   };
 
+  // AI
   const handleAiAction = async (mode) => {
     const rawText = stripHtml(content);
-    if (!rawText.trim()) return alert('Note is empty.');
-    
+    if (!rawText.trim()) return;
     setAiMode(mode);
     setAiResult(null);
     setAiError('');
     setShowAiModal(true);
     setAiLoading(true);
-
     try {
       const endpoint = mode === 'summarize' ? '/ai/summarize' : '/ai/extract-tasks';
       const res = await api.post(endpoint, { content: rawText });
-      if (res.data.success) {
-        setAiResult(res.data.data);
-      }
+      if (res.data.success) setAiResult(res.data.data);
     } catch (err) {
       setAiError(err.response?.data?.message || 'Failed to process AI request.');
     } finally {
@@ -147,10 +158,9 @@ export default function NoteEditor() {
         for (const taskStr of aiResult) {
           await api.post('/tasks', { title: taskStr, status: 'TODO' });
         }
-        alert(`Successfully created ${aiResult.length} tasks!`);
         setShowAiModal(false);
-      } catch (err) {
-        alert('Failed to save tasks.');
+      } catch {
+        setAiError('Failed to save tasks.');
       }
     }
   };
@@ -158,7 +168,7 @@ export default function NoteEditor() {
   if (loading) {
     return (
       <div className="flex justify-center p-12">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-accent border-b-2"></div>
+        <CircularProgress color="primary" size={32} />
       </div>
     );
   }
@@ -167,70 +177,117 @@ export default function NoteEditor() {
 
   return (
     <div className={`min-h-[calc(100vh-8rem)] rounded-xl border border-gray-700 shadow-xl overflow-hidden transition-colors duration-300 ${themeClass} flex flex-col relative`}>
-      
+
       {/* Top Toolbar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 border-b border-black/20 bg-black/10">
         <div className="flex items-center gap-4">
-          <button onClick={() => navigate('/notes')} className="p-2 bg-black/20 hover:bg-black/40 rounded-lg transition-colors">
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          
-          <input 
-            type="text" 
+          <Tooltip title="Back to Notes">
+            <IconButton
+              aria-label="Back to notes"
+              onClick={() => navigate('/notes')}
+              size="small"
+              sx={{ bgcolor: 'rgba(0,0,0,0.2)', '&:hover': { bgcolor: 'rgba(0,0,0,0.4)' }, color: 'inherit' }}
+            >
+              <ArrowBackIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <input
+            type="text"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={e => setTitle(e.target.value)}
             className="bg-transparent text-xl md:text-2xl font-bold focus:outline-none w-full md:w-auto placeholder-white/50"
             placeholder="Note Title"
           />
         </div>
 
         <div className="flex items-center gap-4">
+          {/* Color picker — preserved exactly */}
           <div className="flex gap-2 bg-black/20 p-1.5 rounded-lg">
             {colorOptions.map(opt => (
-              <button
-                key={opt.name}
-                onClick={() => setColor(opt.name)}
-                className={`w-6 h-6 rounded-full border-2 transition-transform ${color === opt.name ? 'border-white scale-110' : 'border-transparent hover:scale-110'}`}
-                style={{ backgroundColor: opt.hex }}
-                title={`Theme: ${opt.name}`}
-              />
+              <Tooltip key={opt.name} title={`Theme: ${opt.name}`}>
+                <button
+                  aria-label={`Set color theme to ${opt.name}`}
+                  onClick={() => setColor(opt.name)}
+                  className={`w-6 h-6 rounded-full border-2 transition-transform ${color === opt.name ? 'border-white scale-110' : 'border-transparent hover:scale-110'}`}
+                  style={{ backgroundColor: opt.hex }}
+                />
+              </Tooltip>
             ))}
           </div>
-          
+
+          {/* Save state indicator */}
           <div className="flex items-center gap-2 text-sm text-white/60 min-w-[80px] justify-end">
-            {saveState === 'saving' && <span className="flex items-center gap-1"><Save className="w-4 h-4 animate-pulse" /> Saving...</span>}
-            {saveState === 'saved' && <span className="flex items-center gap-1 text-green-400"><CheckCircle2 className="w-4 h-4" /> Saved</span>}
+            {saveState === 'saving' && <span className="flex items-center gap-1"><SaveIcon sx={{ width: 16, height: 16, animation: 'pulse 1s infinite' }} /> Saving...</span>}
+            {saveState === 'saved'  && <span className="flex items-center gap-1 text-green-400"><CheckCircleIcon sx={{ width: 16, height: 16 }} /> Saved</span>}
           </div>
 
-          <button onClick={handleDelete} className="p-2 text-red-300 hover:text-red-200 hover:bg-black/20 rounded-lg transition-colors">
-            <Trash2 className="w-5 h-5" />
-          </button>
+          <Tooltip title="Delete note">
+            <IconButton
+              aria-label="Delete note"
+              onClick={() => setShowDeleteDialog(true)}
+              size="small"
+              sx={{ color: 'error.light', '&:hover': { bgcolor: 'rgba(239,68,68,0.12)' } }}
+            >
+              <DeleteIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
         </div>
       </div>
 
       {/* Formatting & AI Toolbar */}
       <div className="flex flex-wrap items-center justify-between p-2 border-b border-black/20 bg-black/5">
         <div className="flex items-center gap-1 overflow-x-auto">
-          <button onClick={() => formatDoc('formatBlock', 'H1')} className="p-2 hover:bg-black/20 rounded transition-colors" title="Heading 1"><Heading1 className="w-4 h-4" /></button>
-          <button onClick={() => formatDoc('formatBlock', 'H2')} className="p-2 hover:bg-black/20 rounded transition-colors" title="Heading 2"><Heading2 className="w-4 h-4" /></button>
-          <div className="w-px h-6 bg-black/20 mx-2" />
-          <button onClick={() => formatDoc('bold')} className="p-2 hover:bg-black/20 rounded transition-colors" title="Bold"><Bold className="w-4 h-4" /></button>
-          <button onClick={() => formatDoc('italic')} className="p-2 hover:bg-black/20 rounded transition-colors" title="Italic"><Italic className="w-4 h-4" /></button>
-          <button onClick={() => formatDoc('underline')} className="p-2 hover:bg-black/20 rounded transition-colors" title="Underline"><Underline className="w-4 h-4" /></button>
-          <button onClick={() => formatDoc('strikeThrough')} className="p-2 hover:bg-black/20 rounded transition-colors" title="Strikethrough"><Strikethrough className="w-4 h-4" /></button>
+          {[
+            { cmd: 'formatBlock', val: 'H1', icon: <Heading1 className="w-4 h-4" />, label: 'Heading 1' },
+            { cmd: 'formatBlock', val: 'H2', icon: <Heading2 className="w-4 h-4" />, label: 'Heading 2' },
+          ].map(({ cmd, val, icon, label }) => (
+            <Tooltip key={label} title={label}>
+              <IconButton aria-label={label} onClick={() => formatDoc(cmd, val)} size="small" sx={{ color: 'inherit', borderRadius: 1 }}>
+                {icon}
+              </IconButton>
+            </Tooltip>
+          ))}
+          <div className="w-px h-6 bg-black/20 mx-1" />
+          {[
+            { cmd: 'bold',         icon: <Bold className="w-4 h-4" />,          label: 'Bold' },
+            { cmd: 'italic',       icon: <Italic className="w-4 h-4" />,        label: 'Italic' },
+            { cmd: 'underline',    icon: <Underline className="w-4 h-4" />,     label: 'Underline' },
+            { cmd: 'strikeThrough',icon: <Strikethrough className="w-4 h-4" />, label: 'Strikethrough' },
+          ].map(({ cmd, icon, label }) => (
+            <Tooltip key={label} title={label}>
+              <IconButton aria-label={label} onClick={() => formatDoc(cmd)} size="small" sx={{ color: 'inherit', borderRadius: 1 }}>
+                {icon}
+              </IconButton>
+            </Tooltip>
+          ))}
         </div>
+
         <div className="flex items-center gap-2 mt-2 md:mt-0">
-          <button onClick={() => handleAiAction('summarize')} className="flex items-center gap-1 text-xs font-bold bg-brand-accent text-gray-900 px-3 py-1.5 rounded hover:bg-[#d6b01a] transition-colors">
-            <Wand2 className="w-3.5 h-3.5" /> Summarize
-          </button>
-          <button onClick={() => handleAiAction('tasks')} className="flex items-center gap-1 text-xs font-bold bg-brand-accent text-gray-900 px-3 py-1.5 rounded hover:bg-[#d6b01a] transition-colors">
-            <ListTodo className="w-3.5 h-3.5" /> Extract Tasks
-          </button>
+          <Button
+            size="small"
+            variant="contained"
+            color="primary"
+            startIcon={<AutoFixHighIcon sx={{ width: 14, height: 14 }} />}
+            onClick={() => handleAiAction('summarize')}
+            sx={{ fontSize: '0.75rem', py: 0.75, px: 1.5 }}
+          >
+            Summarize
+          </Button>
+          <Button
+            size="small"
+            variant="contained"
+            color="primary"
+            startIcon={<ChecklistIcon sx={{ width: 14, height: 14 }} />}
+            onClick={() => handleAiAction('tasks')}
+            sx={{ fontSize: '0.75rem', py: 0.75, px: 1.5 }}
+          >
+            Extract Tasks
+          </Button>
         </div>
       </div>
 
-      {/* Editor Content */}
-      <div 
+      {/* Editor Content — untouched */}
+      <div
         ref={editorRef}
         contentEditable
         role="textbox"
@@ -241,58 +298,70 @@ export default function NoteEditor() {
         style={{ minHeight: '400px' }}
       />
 
-      {/* AI Modal */}
-      {showAiModal && (
-        <div className="absolute inset-0 bg-black/80 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-          <div className="bg-gray-900 border border-gray-700 rounded-xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-full">
-            <div className="px-6 py-4 border-b border-gray-800 flex justify-between items-center bg-gray-800/50">
-              <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                <Wand2 className="w-5 h-5 text-brand-accent" />
-                {aiMode === 'summarize' ? 'AI Summary' : 'Extracted Tasks'}
-              </h2>
-              <button onClick={() => setShowAiModal(false)} className="text-gray-400 hover:text-white transition-colors">
-                <X className="w-5 h-5" />
-              </button>
+      {/* AI Dialog */}
+      <Dialog
+        open={showAiModal}
+        onClose={() => setShowAiModal(false)}
+        maxWidth="sm"
+        fullWidth
+        aria-labelledby="ai-dialog-title"
+        aria-describedby="ai-dialog-desc"
+      >
+        <DialogTitle id="ai-dialog-title" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <AutoFixHighIcon sx={{ color: 'primary.main' }} />
+          {aiMode === 'summarize' ? 'AI Summary' : 'Extracted Tasks'}
+        </DialogTitle>
+        <DialogContent id="ai-dialog-desc">
+          {aiLoading ? (
+            <div className="flex flex-col items-center justify-center py-8 gap-4">
+              <CircularProgress color="primary" size={40} />
+              <p className="text-gray-400 text-sm">Gemini is thinking...</p>
             </div>
-            
-            <div className="p-6 flex-1 overflow-y-auto">
-              {aiLoading ? (
-                <div className="flex flex-col items-center justify-center py-8">
-                  <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-brand-accent border-b-2 mb-4"></div>
-                  <p className="text-gray-400 text-sm">Gemini is thinking...</p>
-                </div>
-              ) : aiError ? (
-                <div className="bg-red-500/10 border border-red-500/50 text-red-400 p-4 rounded-lg">
-                  {aiError}
-                </div>
-              ) : aiResult ? (
-                <div className="text-gray-200 text-sm whitespace-pre-wrap">
-                  {aiMode === 'tasks' && Array.isArray(aiResult) ? (
-                    <ul className="list-disc pl-5 space-y-2">
-                      {aiResult.map((t, i) => <li key={i}>{t}</li>)}
-                    </ul>
-                  ) : (
-                    aiResult
-                  )}
-                </div>
-              ) : null}
+          ) : aiError ? (
+            <Alert severity="error" variant="standard">{aiError}</Alert>
+          ) : aiResult ? (
+            <div className="text-gray-200 text-sm whitespace-pre-wrap pt-2">
+              {aiMode === 'tasks' && Array.isArray(aiResult) ? (
+                <ul className="list-disc pl-5 space-y-2">
+                  {aiResult.map((t, i) => <li key={i}>{t}</li>)}
+                </ul>
+              ) : aiResult}
             </div>
+          ) : null}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setShowAiModal(false)} color="inherit">Cancel</Button>
+          <Button
+            onClick={applyAiResult}
+            variant="contained"
+            color="primary"
+            disabled={aiLoading || !!aiError || !aiResult}
+          >
+            Apply
+          </Button>
+        </DialogActions>
+      </Dialog>
 
-            <div className="p-4 border-t border-gray-800 bg-gray-800/30 flex justify-end gap-3">
-              <button onClick={() => setShowAiModal(false)} className="px-4 py-2 text-sm font-medium text-gray-300 hover:text-white transition-colors">
-                Cancel
-              </button>
-              <button 
-                onClick={applyAiResult} 
-                disabled={aiLoading || aiError || !aiResult}
-                className="bg-brand-accent hover:bg-[#d6b01a] text-gray-900 px-5 py-2 rounded-lg text-sm font-bold transition-colors disabled:opacity-50"
-              >
-                Apply
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Delete Confirm Dialog */}
+      <Dialog
+        open={showDeleteDialog}
+        onClose={() => setShowDeleteDialog(false)}
+        maxWidth="xs"
+        fullWidth
+        aria-labelledby="del-note-title"
+        aria-describedby="del-note-desc"
+      >
+        <DialogTitle id="del-note-title">Delete Note?</DialogTitle>
+        <DialogContent id="del-note-desc">
+          <p className="text-gray-300">This note will be permanently deleted.</p>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setShowDeleteDialog(false)} color="inherit" disabled={deleting}>Cancel</Button>
+          <Button onClick={handleDeleteConfirm} color="error" variant="contained" disabled={deleting}>
+            {deleting ? 'Deleting…' : 'Delete'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </div>
   );
 }

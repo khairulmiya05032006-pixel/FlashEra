@@ -1,7 +1,25 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
-import { CheckSquare, Clock, FileText, Calendar, PlusCircle, AlertCircle } from 'lucide-react';
+import { 
+  Typography, 
+  Button, 
+  Card, 
+  CardContent, 
+  CircularProgress, 
+  Box, 
+  Alert,
+  List,
+  ListItemButton,
+  ListItemText,
+  ListItem,
+  Divider,
+} from '@mui/material';
+import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
+import CheckBoxOutlinedIcon from '@mui/icons-material/CheckBoxOutlined';
+import AccessTimeIcon from '@mui/icons-material/AccessTime';
+import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutlined';
+import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined';
 import api from '../services/api';
 
 export default function Dashboard() {
@@ -29,18 +47,17 @@ export default function Dashboard() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-accent border-b-2"></div>
-      </div>
+      <Box display="flex" alignItems="center" justifyContent="center" height="24rem">
+        <CircularProgress />
+      </Box>
     );
   }
 
   if (error) {
     return (
-      <div className="bg-red-500/10 text-red-400 p-4 rounded-lg flex items-center gap-3">
-        <AlertCircle className="w-5 h-5" />
-        <p>{error}</p>
-      </div>
+      <Alert severity="error" sx={{ mb: 4 }}>
+        {error}
+      </Alert>
     );
   }
 
@@ -50,123 +67,176 @@ export default function Dashboard() {
     <div className="space-y-6">
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Dashboard</h1>
-          <p className="text-gray-400 mt-1">Welcome back, {user?.name.split(' ')[0]}!</p>
+          <Typography variant="h5" sx={{ fontWeight: 'bold', color: 'text.primary' }}>
+            Dashboard
+          </Typography>
+          <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
+            Welcome back, {user?.name.split(' ')[0]}!
+          </Typography>
         </div>
         <div className="flex gap-3">
-          <Link to="/tasks" className="bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2">
-            <PlusCircle className="w-4 h-4" /> New Task
-          </Link>
-          <Link to="/notes" className="bg-brand-accent hover:bg-[#d6b01a] text-gray-900 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2">
-            <PlusCircle className="w-4 h-4" /> New Note
-          </Link>
+          <Button 
+            component={Link} 
+            to="/tasks" 
+            variant="contained" 
+            color="inherit" 
+            startIcon={<AddCircleOutlineIcon />}
+            sx={{ bgcolor: 'grey.800', color: 'text.primary', '&:hover': { bgcolor: 'grey.700' } }}
+          >
+            New Task
+          </Button>
+          <Button 
+            component={Link} 
+            to="/notes" 
+            variant="contained" 
+            color="primary" 
+            startIcon={<AddCircleOutlineIcon />}
+          >
+            New Note
+          </Button>
         </div>
       </header>
 
       {/* Metric Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-gray-800 rounded-xl p-5 border border-gray-700 shadow-sm">
-          <div className="flex items-center justify-between text-gray-400 mb-4">
-            <h3 className="font-medium text-sm">Total Tasks</h3>
-            <CheckSquare className="w-5 h-5" />
-          </div>
-          <div className="text-3xl font-bold text-white">{taskTotal}</div>
-        </div>
+        <Card sx={{ bgcolor: 'grey.900', border: '1px solid', borderColor: 'divider' }}>
+          <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
+            <div className="flex items-center justify-between text-gray-400 mb-3">
+              <Typography variant="body2" fontWeight="medium">Total Tasks</Typography>
+              <CheckBoxOutlinedIcon fontSize="small" />
+            </div>
+            <Typography variant="h4" fontWeight="bold" color="text.primary">
+              {taskTotal}
+            </Typography>
+          </CardContent>
+        </Card>
         
-        <div className="bg-gray-800 rounded-xl p-5 border border-gray-700 shadow-sm">
-          <div className="flex items-center justify-between text-gray-400 mb-4">
-            <h3 className="font-medium text-sm text-yellow-500">In Progress</h3>
-            <Clock className="w-5 h-5 text-yellow-500" />
-          </div>
-          <div className="text-3xl font-bold text-white">{data.taskMetrics.IN_PROGRESS || 0}</div>
-        </div>
+        <Card sx={{ bgcolor: 'grey.900', border: '1px solid', borderColor: 'divider' }}>
+          <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
+            <div className="flex items-center justify-between mb-3" style={{ color: '#eab308' }}>
+              <Typography variant="body2" fontWeight="medium">In Progress</Typography>
+              <AccessTimeIcon fontSize="small" />
+            </div>
+            <Typography variant="h4" fontWeight="bold" color="text.primary">
+              {data.taskMetrics.IN_PROGRESS || 0}
+            </Typography>
+          </CardContent>
+        </Card>
 
-        <div className="bg-gray-800 rounded-xl p-5 border border-gray-700 shadow-sm">
-          <div className="flex items-center justify-between text-gray-400 mb-4">
-            <h3 className="font-medium text-sm text-green-400">Completed</h3>
-            <CheckSquare className="w-5 h-5 text-green-400" />
-          </div>
-          <div className="text-3xl font-bold text-white">{data.taskMetrics.DONE || 0}</div>
-        </div>
+        <Card sx={{ bgcolor: 'grey.900', border: '1px solid', borderColor: 'divider' }}>
+          <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
+            <div className="flex items-center justify-between mb-3" style={{ color: '#4ade80' }}>
+              <Typography variant="body2" fontWeight="medium">Completed</Typography>
+              <CheckBoxOutlinedIcon fontSize="small" />
+            </div>
+            <Typography variant="h4" fontWeight="bold" color="text.primary">
+              {data.taskMetrics.DONE || 0}
+            </Typography>
+          </CardContent>
+        </Card>
 
-        <div className="bg-gray-800 rounded-xl p-5 border border-gray-700 shadow-sm">
-          <div className="flex items-center justify-between text-gray-400 mb-4">
-            <h3 className="font-medium text-sm">To Do</h3>
-            <CheckSquare className="w-5 h-5" />
-          </div>
-          <div className="text-3xl font-bold text-white">{data.taskMetrics.TODO || 0}</div>
-        </div>
+        <Card sx={{ bgcolor: 'grey.900', border: '1px solid', borderColor: 'divider' }}>
+          <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
+            <div className="flex items-center justify-between text-gray-400 mb-3">
+              <Typography variant="body2" fontWeight="medium">To Do</Typography>
+              <CheckBoxOutlinedIcon fontSize="small" />
+            </div>
+            <Typography variant="h4" fontWeight="bold" color="text.primary">
+              {data.taskMetrics.TODO || 0}
+            </Typography>
+          </CardContent>
+        </Card>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
         {/* Recent Notes */}
-        <div className="bg-gray-800 rounded-xl border border-gray-700 shadow-sm flex flex-col h-96">
-          <div className="p-5 border-b border-gray-700 flex items-center justify-between">
+        <Card sx={{ bgcolor: 'grey.900', border: '1px solid', borderColor: 'divider', display: 'flex', flexDirection: 'column', height: 384 }}>
+          <div className="p-4 border-b border-gray-800 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <FileText className="w-5 h-5 text-brand-accent" />
-              <h2 className="font-semibold text-white">Recent Notes</h2>
+              <InsertDriveFileOutlinedIcon fontSize="small" color="primary" />
+              <Typography variant="subtitle1" fontWeight="bold" color="text.primary">
+                Recent Notes
+              </Typography>
             </div>
-            <Link to="/notes" className="text-xs text-brand-accent hover:underline">View All</Link>
+            <Link to="/notes" className="text-xs text-brand-accent hover:underline font-medium">View All</Link>
           </div>
-          <div className="p-3 flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto p-2">
             {data.recentNotes.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-gray-500">
-                <FileText className="w-8 h-8 mb-2 opacity-50" />
-                <p className="text-sm">No notes found.</p>
+                <InsertDriveFileOutlinedIcon sx={{ fontSize: 32, mb: 1, opacity: 0.5 }} />
+                <Typography variant="body2">No notes found.</Typography>
               </div>
             ) : (
-              <ul className="space-y-2">
-                {data.recentNotes.map(note => (
-                  <li key={note._id}>
-                    <Link to={`/notes/${note._id}`} className="block bg-gray-900/50 hover:bg-gray-700 p-3 rounded-lg border border-transparent hover:border-gray-600 transition-all">
-                      <div className="font-medium text-gray-200 truncate">{note.title}</div>
-                      <div className="text-xs text-gray-500 mt-1">Updated {new Date(note.updatedAt).toLocaleDateString()}</div>
-                    </Link>
-                  </li>
+              <List disablePadding>
+                {data.recentNotes.map((note, index) => (
+                  <React.Fragment key={note._id}>
+                    <ListItemButton 
+                      component={Link} 
+                      to={`/notes/${note._id}`}
+                      sx={{ borderRadius: 1, mb: 0.5, '&:hover': { bgcolor: 'rgba(255,255,255,0.04)' } }}
+                    >
+                      <ListItemText 
+                        primary={note.title} 
+                        secondary={`Updated ${new Date(note.updatedAt).toLocaleDateString()}`}
+                        primaryTypographyProps={{ variant: 'body2', fontWeight: 'medium', color: 'text.primary', noWrap: true }}
+                        secondaryTypographyProps={{ variant: 'caption', color: 'text.secondary' }}
+                      />
+                    </ListItemButton>
+                    {index < data.recentNotes.length - 1 && <Divider component="li" sx={{ my: 0.5, borderColor: 'divider' }} />}
+                  </React.Fragment>
                 ))}
-              </ul>
+              </List>
             )}
           </div>
-        </div>
+        </Card>
 
         {/* Upcoming Events */}
-        <div className="bg-gray-800 rounded-xl border border-gray-700 shadow-sm flex flex-col h-96">
-          <div className="p-5 border-b border-gray-700 flex items-center justify-between">
+        <Card sx={{ bgcolor: 'grey.900', border: '1px solid', borderColor: 'divider', display: 'flex', flexDirection: 'column', height: 384 }}>
+          <div className="p-4 border-b border-gray-800 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-blue-400" />
-              <h2 className="font-semibold text-white">Upcoming Events</h2>
+              <CalendarMonthOutlinedIcon fontSize="small" sx={{ color: '#60a5fa' }} />
+              <Typography variant="subtitle1" fontWeight="bold" color="text.primary">
+                Upcoming Events
+              </Typography>
             </div>
-            <Link to="/calendar" className="text-xs text-blue-400 hover:underline">Full Calendar</Link>
+            <Link to="/calendar" className="text-xs text-blue-400 hover:underline font-medium">Full Calendar</Link>
           </div>
-          <div className="p-3 flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto p-2">
             {data.upcomingEvents.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-gray-500">
-                <Calendar className="w-8 h-8 mb-2 opacity-50" />
-                <p className="text-sm">No upcoming events.</p>
+                <CalendarMonthOutlinedIcon sx={{ fontSize: 32, mb: 1, opacity: 0.5 }} />
+                <Typography variant="body2">No upcoming events.</Typography>
               </div>
             ) : (
-              <ul className="space-y-2">
-                {data.upcomingEvents.map(event => (
-                  <li key={event._id} className="flex gap-4 bg-gray-900/50 p-3 rounded-lg border border-gray-700">
-                    <div className="flex flex-col items-center justify-center bg-gray-800 rounded px-3 py-1 min-w-[60px] text-center border border-gray-600">
-                      <span className="text-xs text-gray-400 uppercase">{new Date(event.startDate).toLocaleString('default', { month: 'short' })}</span>
-                      <span className="text-lg font-bold text-white leading-none">{new Date(event.startDate).getDate()}</span>
-                    </div>
-                    <div className="flex flex-col justify-center overflow-hidden">
-                      <div className="font-medium text-gray-200 truncate">{event.title}</div>
-                      <div className="text-xs text-gray-500 mt-0.5">
-                        {event.isAllDay 
+              <List disablePadding>
+                {data.upcomingEvents.map((event, index) => (
+                  <React.Fragment key={event._id}>
+                    <ListItem sx={{ px: 2, py: 1.5, gap: 2 }}>
+                      <div className="flex flex-col items-center justify-center bg-gray-800 rounded px-3 py-1 min-w-[60px] text-center border border-gray-700">
+                        <Typography variant="caption" sx={{ color: 'text.secondary', textTransform: 'uppercase', lineHeight: 1 }}>
+                          {new Date(event.startDate).toLocaleString('default', { month: 'short' })}
+                        </Typography>
+                        <Typography variant="h6" sx={{ fontWeight: 'bold', color: 'text.primary', lineHeight: 1, mt: 0.5 }}>
+                          {new Date(event.startDate).getDate()}
+                        </Typography>
+                      </div>
+                      <ListItemText 
+                        primary={event.title} 
+                        secondary={event.isAllDay 
                           ? 'All Day' 
                           : new Date(event.startDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                         }
-                      </div>
-                    </div>
-                  </li>
+                        primaryTypographyProps={{ variant: 'body2', fontWeight: 'medium', color: 'text.primary', noWrap: true }}
+                        secondaryTypographyProps={{ variant: 'caption', color: 'text.secondary' }}
+                      />
+                    </ListItem>
+                    {index < data.upcomingEvents.length - 1 && <Divider component="li" sx={{ my: 0.5, borderColor: 'divider' }} />}
+                  </React.Fragment>
                 ))}
-              </ul>
+              </List>
             )}
           </div>
-        </div>
+        </Card>
       </div>
     </div>
   );

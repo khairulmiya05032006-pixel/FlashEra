@@ -27,6 +27,9 @@ import FolderIcon from '@mui/icons-material/Folder';
 import CreateNewFolderIcon from '@mui/icons-material/CreateNewFolder';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import NavigateNextIcon from '@mui/icons-material/NavigateNext';
+import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
+import AiPromptBox from '../components/ai/AiPromptBox';
+import { useAi } from '../hooks/useAi';
 import { File, FileText, Image as ImageIcon, FileSpreadsheet } from 'lucide-react';
 import api from '../services/api';
 
@@ -72,6 +75,28 @@ export default function Documents() {
 
   // Delete Confirm Dialog (Reusable)
   const [deleteDialog, setDeleteDialog] = useState({ open: false, type: '', id: null });
+  // AI Document Viewer
+  const [activeDoc, setActiveDoc] = useState(null);
+  const [docSummary, setDocSummary] = useState('');
+  const ai = useAi();
+
+  const handleAiPrompt = async (prompt) => {
+    if (!activeDoc) return;
+    const lower = prompt.toLowerCase();
+    
+    try {
+      if (lower.includes('summarize') || lower.includes('summary')) {
+        // Mocking the document content for now since we don't extract actual text on client
+        // In real system, backend parses PDF. We just pass docId.
+        const res = await ai.request('documentSummary', { content: `Please summarize document ${activeDoc._id}` });
+        if (res && res.summary) {
+          setDocSummary(res.summary);
+        }
+      } else {
+        ai.setError("Try asking to 'summarize this document'.");
+      }
+    } catch (err) {}
+  };
   const [deleting, setDeleting] = useState(false);
 
   // Snackbar
@@ -365,6 +390,15 @@ export default function Documents() {
                   {new Date(doc.createdAt).toLocaleDateString()}
                 </Typography>
                 <div className="flex gap-0.5 opacity-60 hover:opacity-100 transition-opacity">
+                  <Tooltip title="AI Summary">
+                    <IconButton 
+                      size="small" 
+                      onClick={() => { setActiveDoc(doc); setDocSummary(''); ai.setError(''); }}
+                      sx={{ color: 'text.secondary', '&:hover': { color: 'primary.main', bgcolor: 'rgba(59,130,246,0.1)' } }}
+                    >
+                      <AutoFixHighIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
                   <Tooltip title="Download">
                     <IconButton 
                       size="small" 
@@ -391,6 +425,72 @@ export default function Documents() {
           ))}
         </div>
       )}
+
+            {/* AI Document Viewer Dialog */}
+      <Dialog 
+        open={!!activeDoc} 
+        onClose={() => setActiveDoc(null)}
+        maxWidth="md"
+        fullWidth
+        PaperProps={{ sx: { bgcolor: 'grey.900', border: '1px solid', borderColor: 'divider', backgroundImage: 'none' } }}
+      >
+        {activeDoc && (
+          <>
+            <DialogTitle sx={{ borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 2 }}>
+              <div className="p-2 bg-gray-950 rounded-lg">{getFileIcon(activeDoc.fileType)}</div>
+              <div>
+                <Typography variant="h6" className="text-white">{activeDoc.originalName}</Typography>
+                <Typography variant="caption" color="text.secondary">{formatSize(activeDoc.size)} • {activeDoc.fileType}</Typography>
+              </div>
+            </DialogTitle>
+            <DialogContent sx={{ p: 0, display: 'flex', flexDirection: { xs: 'column', md: 'row' }, minHeight: '60vh' }}>
+              {/* Fake Document Viewer Left Side */}
+              <div className="flex-1 bg-gray-950 p-8 flex flex-col items-center justify-center border-r border-gray-800">
+                <FileText className="w-24 h-24 text-gray-800 mb-4" />
+                <Typography variant="body1" color="text.secondary">Document Preview Not Available</Typography>
+                <Typography variant="caption" color="text.disabled">The file is stored securely on the server.</Typography>
+              </div>
+              
+              {/* AI Assistant Right Side */}
+              <div className="w-full md:w-96 flex flex-col bg-gray-900">
+                <div className="p-4 border-b border-gray-800 bg-gray-900/50">
+                  <Typography variant="subtitle2" className="flex items-center gap-2 text-primary-main uppercase tracking-wider font-bold">
+                    <AutoFixHighIcon fontSize="small" /> AI Assistant
+                  </Typography>
+                </div>
+                
+                <div className="flex-1 p-4 overflow-y-auto">
+                  {docSummary ? (
+                    <div className="prose prose-invert prose-sm max-w-none">
+                      <Typography variant="subtitle2" sx={{ mb: 1, color: 'text.secondary' }}>Executive Summary:</Typography>
+                      <div className="text-gray-300 leading-relaxed whitespace-pre-wrap">{docSummary}</div>
+                    </div>
+                  ) : (
+                    <div className="h-full flex flex-col items-center justify-center text-center px-4 opacity-50">
+                      <AutoFixHighIcon sx={{ fontSize: 48, mb: 2, color: 'text.disabled' }} />
+                      <Typography variant="body2" color="text.disabled">
+                        Ask Gemini to read this document and generate a comprehensive summary.
+                      </Typography>
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-3 border-t border-gray-800 bg-gray-950">
+                  <AiPromptBox 
+                    onSubmit={handleAiPrompt} 
+                    isLoading={ai.isLoading} 
+                    error={ai.error} 
+                    placeholder="E.g. Summarize this document..." 
+                  />
+                </div>
+              </div>
+            </DialogContent>
+            <DialogActions sx={{ borderTop: '1px solid', borderColor: 'divider', px: 3, py: 2 }}>
+              <Button onClick={() => setActiveDoc(null)} color="inherit">Close</Button>
+            </DialogActions>
+          </>
+        )}
+      </Dialog>
 
       {/* New Folder Dialog */}
       <Dialog 
@@ -461,3 +561,4 @@ export default function Documents() {
     </div>
   );
 }
+

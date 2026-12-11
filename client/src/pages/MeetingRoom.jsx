@@ -1,9 +1,11 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+﻿import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import { Mic, MicOff, Video as VideoIcon, VideoOff, PhoneOff, MonitorUp, MonitorX, MessageSquare, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import AiPromptBox from '../components/ai/AiPromptBox';
+import { useAi } from '../hooks/useAi';
 
 export default function MeetingRoom() {
   const { roomCode } = useParams();
@@ -23,6 +25,42 @@ export default function MeetingRoom() {
   const [chatOpen, setChatOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [msgInput, setMsgInput] = useState('');
+
+  const ai = useAi();
+
+  const handleAiPrompt = async (prompt) => {
+    const lower = prompt.toLowerCase();
+    
+    // Combine chat for context
+    const chatContent = messages.filter(m => !m.system).map(m => `${m.sender}: ${m.text}`).join('\n');
+    if (!chatContent) {
+      ai.setError('No chat history to analyze.');
+      return;
+    }
+
+    try {
+      if (lower.includes('title')) {
+        const res = await ai.request('generateTitle', { content: chatContent });
+        if (res && res.title) {
+          const aiMsg = { sender: 'AI Assistant', text: `Suggested Title: ${res.title}`, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), system: false };
+          setMessages(prev => [...prev, aiMsg]);
+        }
+      } else if (lower.includes('task') || lower.includes('action')) {
+        const res = await ai.request('meetingActionItems', { content: chatContent });
+        if (res && res.tasks) {
+          for (const task of res.tasks) {
+            await api.post('/tasks', { title: task.title, status: 'TODO', priority: task.priority });
+          }
+          const aiMsg = { sender: 'AI Assistant', text: `Extracted ${res.tasks.length} action items and saved them to your Tasks.`, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), system: false };
+          setMessages(prev => [...prev, aiMsg]);
+        }
+      } else {
+        ai.setError("Try asking to 'generate title' or 'extract action items'.");
+      }
+    } catch (err) {
+      // useAi handles setting ai.error
+    }
+  };
   
   const socketRef = useRef();
   const localVideoRef = useRef();
@@ -434,6 +472,14 @@ export default function MeetingRoom() {
           ))}
         </div>
 
+                <div className="p-3 border-t border-gray-800 bg-gray-900">
+          <AiPromptBox 
+            onSubmit={handleAiPrompt} 
+            isLoading={ai.isLoading} 
+            error={ai.error} 
+            placeholder="Ask AI for title or action items..." 
+          />
+        </div>
         <form onSubmit={sendChatMessage} className="p-3 border-t border-gray-800 bg-gray-800/30">
           <div className="flex gap-2">
             <input 
@@ -452,3 +498,4 @@ export default function MeetingRoom() {
     </div>
   );
 }
+

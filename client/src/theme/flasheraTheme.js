@@ -1,4 +1,4 @@
-﻿import { createTheme } from '@mui/material/styles';
+import { createTheme } from '@mui/material/styles';
 
 /**
  * FlashEra MUI Theme
@@ -18,7 +18,7 @@ const flasheraTheme = createTheme({
       contrastText: '#0A0E17',
     },
     secondary: {
-      main:         '#1C2A3A',
+      main:         '#364352',   // Visible border-hover gray (was #1C2A3A — near-invisible)
       contrastText: '#F7F8FA',
     },
     error:   { main: '#EF4444' },
@@ -35,16 +35,17 @@ const flasheraTheme = createTheme({
 
   typography: {
     fontFamily: "'Inter', sans-serif",
-    h1: { fontSize: '2.5rem',   fontWeight: 700, lineHeight: 1.2  },
-    h2: { fontSize: '2rem',     fontWeight: 700, lineHeight: 1.25 },
-    h3: { fontSize: '1.75rem',  fontWeight: 600, lineHeight: 1.3  },
-    h4: { fontSize: '1.5rem',   fontWeight: 600, lineHeight: 1.35 },
-    h5: { fontSize: '1.25rem',  fontWeight: 600, lineHeight: 1.4  },
-    h6: { fontSize: '1rem',     fontWeight: 600, lineHeight: 1.5  },
-    body1:  { fontSize: '0.9375rem', lineHeight: 1.6  },
-    body2:  { fontSize: '0.875rem',  lineHeight: 1.57 },
-    caption:{ fontSize: '0.75rem',   color: '#98A2B3' },
-    button: { textTransform: 'none', fontWeight: 600, fontSize: '0.875rem' },
+    h1: { fontSize: '3rem',    fontWeight: 700, lineHeight: 1.2  },  // 48px
+    h2: { fontSize: '2.25rem', fontWeight: 700, lineHeight: 1.25 },  // 36px
+    h3: { fontSize: '1.75rem', fontWeight: 600, lineHeight: 1.3  },  // 28px
+    h4: { fontSize: '1.5rem',  fontWeight: 600, lineHeight: 1.35 },  // 24px
+    h5: { fontSize: '1.25rem', fontWeight: 600, lineHeight: 1.4  },  // 20px
+    h6: { fontSize: '1.125rem',fontWeight: 600, lineHeight: 1.5  },  // 18px
+    body1:   { fontSize: '0.9375rem', fontWeight: 400, lineHeight: 1.6  }, // 15px
+    body2:   { fontSize: '0.875rem',  fontWeight: 400, lineHeight: 1.57 }, // 14px
+    caption: { fontSize: '0.75rem',   fontWeight: 400, color: '#98A2B3' }, // 12px
+    overline:{ fontSize: '0.6875rem', fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase' }, // 11px
+    button:  { textTransform: 'none', fontWeight: 600, fontSize: '0.875rem' },
   },
 
   shape: { borderRadius: 10 },

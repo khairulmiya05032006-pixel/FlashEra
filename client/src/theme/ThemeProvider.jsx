@@ -1,18 +1,23 @@
 ﻿import React from 'react';
-import { ThemeProvider as MuiThemeProvider } from '@mui/material/styles';
+import { StyledEngineProvider, ThemeProvider } from '@mui/material/styles';
 import flasheraTheme from './flasheraTheme';
 
 /**
  * FlashEra ThemeProvider
  *
- * Wraps the app in MUI theme context.
- * CssBaseline is intentionally NOT included — Bootstrap and Tailwind
- * handle all global resets. Enabling it would conflict with both.
+ * StyledEngineProvider injectFirst ensures MUI/Emotion styles are injected
+ * BEFORE Tailwind and Bootstrap in the document <head>.
+ * This means Tailwind utility classes win on any specificity conflict.
+ *
+ * CssBaseline is intentionally NOT included - Bootstrap and Tailwind
+ * already handle all global CSS resets.
  */
 export default function FlasheraThemeProvider({ children }) {
   return (
-    <MuiThemeProvider theme={flasheraTheme}>
-      {children}
-    </MuiThemeProvider>
+    <StyledEngineProvider injectFirst>
+      <ThemeProvider theme={flasheraTheme}>
+        {children}
+      </ThemeProvider>
+    </StyledEngineProvider>
   );
 }

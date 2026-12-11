@@ -1,20 +1,31 @@
-import React from 'react';
+﻿import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
+import { Box, CircularProgress } from '@mui/material';
 
-// Pages
+// Static imports for initial fast render
 import Login from './pages/Login';
 import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
-import Tasks from './pages/Tasks';
-import Notes from './pages/Notes';
-import NoteEditor from './pages/NoteEditor';
-import CalendarPage from './pages/Calendar';
-import Meetings from './pages/Meetings';
-import MeetingRoom from './pages/MeetingRoom';
-import Documents from './pages/Documents';
+
+// Lazy-loaded routes
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Tasks = lazy(() => import('./pages/Tasks'));
+const Notes = lazy(() => import('./pages/Notes'));
+const NoteEditor = lazy(() => import('./pages/NoteEditor'));
+const CalendarPage = lazy(() => import('./pages/Calendar'));
+const Meetings = lazy(() => import('./pages/Meetings'));
+const MeetingRoom = lazy(() => import('./pages/MeetingRoom'));
+const Documents = lazy(() => import('./pages/Documents'));
+
+function SuspenseFallback() {
+  return (
+    <Box display="flex" alignItems="center" justifyContent="center" height="calc(100vh - 4rem)">
+      <CircularProgress />
+    </Box>
+  );
+}
 
 function App() {
   return (
@@ -26,15 +37,15 @@ function App() {
           
           <Route element={<ProtectedRoute />}>
             <Route element={<Layout />}>
-              <Route path="/" element={<Dashboard />} />
-              <Route path="/tasks" element={<Tasks />} />
-              <Route path="/notes" element={<Notes />} />
-              <Route path="/notes/:id" element={<NoteEditor />} />
-              <Route path="/calendar" element={<CalendarPage />} />
-              <Route path="/meetings" element={<Meetings />} />
-              <Route path="/meetings/:roomCode" element={<MeetingRoom />} />
-              <Route path="/documents" element={<Documents />} />
-              <Route path="/settings" element={<div>Settings</div>} />
+              <Route path="/" element={<Suspense fallback={<SuspenseFallback />}><Dashboard /></Suspense>} />
+              <Route path="/tasks" element={<Suspense fallback={<SuspenseFallback />}><Tasks /></Suspense>} />
+              <Route path="/notes" element={<Suspense fallback={<SuspenseFallback />}><Notes /></Suspense>} />
+              <Route path="/notes/:id" element={<Suspense fallback={<SuspenseFallback />}><NoteEditor /></Suspense>} />
+              <Route path="/calendar" element={<Suspense fallback={<SuspenseFallback />}><CalendarPage /></Suspense>} />
+              <Route path="/meetings" element={<Suspense fallback={<SuspenseFallback />}><Meetings /></Suspense>} />
+              <Route path="/meetings/:roomCode" element={<Suspense fallback={<SuspenseFallback />}><MeetingRoom /></Suspense>} />
+              <Route path="/documents" element={<Suspense fallback={<SuspenseFallback />}><Documents /></Suspense>} />
+              <Route path="/settings" element={<Suspense fallback={<SuspenseFallback />}><div>Settings</div></Suspense>} />
             </Route>
           </Route>
         </Routes>

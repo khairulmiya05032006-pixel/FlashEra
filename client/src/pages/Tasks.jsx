@@ -1,17 +1,68 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { Plus, Search, Edit2, Trash2, CheckCircle, Circle, Clock, CheckSquare } from 'lucide-react';
+﻿import React, { useEffect, useState, useCallback } from 'react';
+import {
+  Button,
+  IconButton,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
+  MenuItem,
+  Chip,
+  Skeleton,
+  Snackbar,
+  Alert,
+  Tooltip,
+  InputAdornment,
+} from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
+import EditIcon from '@mui/icons-material/Edit';
+import DeleteIcon from '@mui/icons-material/Delete';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
+import SearchIcon from '@mui/icons-material/Search';
+import { CheckSquare, Clock } from 'lucide-react';
 import api from '../services/api';
 
-const TaskItem = React.memo(({ task, toggleStatus, openModal, handleDelete }) => {
+// ─── Status helpers ───────────────────────────────────────────────────────────
+const STATUS_OPTIONS = [
+  { value: 'TODO',        label: 'To Do' },
+  { value: 'IN_PROGRESS', label: 'In Progress' },
+  { value: 'DONE',        label: 'Done' },
+];
+
+function statusChipProps(status) {
+  if (status === 'DONE')        return { color: 'success', variant: 'outlined', label: 'Done' };
+  if (status === 'IN_PROGRESS') return { color: 'warning', variant: 'outlined', label: 'In Progress' };
+  return                               { color: 'default', variant: 'outlined', label: 'To Do' };
+}
+
+// ─── TaskItem ─────────────────────────────────────────────────────────────────
+const TaskItem = React.memo(({ task, toggleStatus, openModal, onDeleteClick }) => {
+  const isOverdue = task.dueDate && new Date(task.dueDate) < new Date() && task.status !== 'DONE';
+  const chip = statusChipProps(task.status);
+
   return (
     <div className={`bg-gray-800 border ${task.status === 'DONE' ? 'border-gray-700/50 opacity-75' : 'border-gray-700'} rounded-xl p-4 flex flex-col md:flex-row md:items-center gap-4 transition-all hover:border-gray-500`}>
       <div className="flex items-start gap-4 flex-1">
-        <button 
-          onClick={() => toggleStatus(task)}
-          className={`mt-1 flex-shrink-0 transition-colors ${task.status === 'DONE' ? 'text-green-500' : 'text-gray-500 hover:text-brand-accent'}`}
-        >
-          {task.status === 'DONE' ? <CheckCircle className="w-6 h-6" /> : <Circle className="w-6 h-6" />}
-        </button>
+        <Tooltip title={task.status === 'DONE' ? 'Mark incomplete' : 'Mark done'}>
+          <IconButton
+            aria-label={task.status === 'DONE' ? 'Mark incomplete' : 'Mark task done'}
+            onClick={() => toggleStatus(task)}
+            size="small"
+            sx={{
+              mt: 0.5,
+              flexShrink: 0,
+              color: task.status === 'DONE' ? 'success.main' : 'text.disabled',
+              '&:hover': { color: task.status === 'DONE' ? 'success.main' : 'primary.main' },
+            }}
+          >
+            {task.status === 'DONE'
+              ? <CheckCircleIcon fontSize="medium" />
+              : <RadioButtonUncheckedIcon fontSize="medium" />}
+          </IconButton>
+        </Tooltip>
+
         <div className="flex-1 min-w-0">
           <h3 className={`font-medium text-lg truncate ${task.status === 'DONE' ? 'line-through text-gray-500' : 'text-gray-100'}`}>
             {task.title}
@@ -19,77 +70,120 @@ const TaskItem = React.memo(({ task, toggleStatus, openModal, handleDelete }) =>
           {task.description && (
             <p className="text-sm text-gray-400 mt-1 line-clamp-2">{task.description}</p>
           )}
-          <div className="flex items-center gap-4 mt-2">
+          <div className="flex flex-wrap items-center gap-3 mt-2">
             {task.dueDate && (
-              <div className={`flex items-center gap-1 text-xs ${new Date(task.dueDate) < new Date() && task.status !== 'DONE' ? 'text-red-400' : 'text-gray-500'}`}>
+              <div className={`flex items-center gap-1 text-xs ${isOverdue ? 'text-red-400' : 'text-gray-500'}`}>
                 <Clock className="w-3.5 h-3.5" />
                 {new Date(task.dueDate).toLocaleDateString()}
               </div>
             )}
-            <div className={`text-xs px-2 py-0.5 rounded ${
-              task.status === 'DONE' ? 'bg-green-500/10 text-green-400' : 
-              task.status === 'IN_PROGRESS' ? 'bg-yellow-500/10 text-yellow-500' : 
-              'bg-gray-700 text-gray-300'
-            }`}>
-              {task.status.replace('_', ' ')}
-            </div>
+            <Chip
+              label={chip.label}
+              color={chip.color}
+              variant={chip.variant}
+              size="small"
+              sx={{ fontSize: '0.7rem', height: 22 }}
+            />
           </div>
         </div>
       </div>
-      <div className="flex items-center gap-2 justify-end">
-        <button onClick={() => openModal(task)} className="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-colors">
-          <Edit2 className="w-4 h-4" />
-        </button>
-        <button onClick={() => handleDelete(task._id)} className="p-2 text-red-400 hover:text-red-300 hover:bg-gray-700 rounded-lg transition-colors">
-          <Trash2 className="w-4 h-4" />
-        </button>
+
+      <div className="flex items-center gap-1 justify-end">
+        <Tooltip title="Edit task">
+          <IconButton
+            aria-label="Edit task"
+            onClick={() => openModal(task)}
+            size="small"
+            sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}
+          >
+            <EditIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+        <Tooltip title="Delete task">
+          <IconButton
+            aria-label="Delete task"
+            onClick={() => onDeleteClick(task._id)}
+            size="small"
+            sx={{ color: 'error.main', '&:hover': { bgcolor: 'rgba(239,68,68,0.08)' } }}
+          >
+            <DeleteIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
       </div>
     </div>
   );
 });
 
-export default function Tasks() {
-  const [tasks, setTasks] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  
-  // Modal State
-  const [showModal, setShowModal] = useState(false);
-  const [editingTask, setEditingTask] = useState(null);
-  
-  // Form State
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [status, setStatus] = useState('TODO');
-  const [dueDate, setDueDate] = useState('');
+// ─── Loading Skeleton ─────────────────────────────────────────────────────────
+function TaskSkeleton() {
+  return (
+    <div className="space-y-3">
+      {[1, 2, 3, 4].map(i => (
+        <div key={i} className="bg-gray-800 border border-gray-700 rounded-xl p-4 flex items-center gap-4">
+          <Skeleton variant="circular" width={28} height={28} />
+          <div className="flex-1">
+            <Skeleton variant="text" width="60%" height={24} />
+            <Skeleton variant="text" width="40%" height={18} sx={{ mt: 0.5 }} />
+          </div>
+          <Skeleton variant="rounded" width={72} height={22} />
+        </div>
+      ))}
+    </div>
+  );
+}
 
+// ─── Main Page ────────────────────────────────────────────────────────────────
+export default function Tasks() {
+  const [tasks, setTasks]               = useState([]);
+  const [loading, setLoading]           = useState(true);
+  const [search, setSearch]             = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+
+  // Create / Edit dialog
+  const [showModal, setShowModal]   = useState(false);
+  const [editingTask, setEditingTask] = useState(null);
+  const [saving, setSaving]         = useState(false);
+  const [formError, setFormError]   = useState('');
+
+  // Form fields
+  const [title, setTitle]           = useState('');
+  const [description, setDescription] = useState('');
+  const [status, setStatus]         = useState('TODO');
+  const [dueDate, setDueDate]       = useState('');
+
+  // Delete confirm dialog
+  const [deleteId, setDeleteId]     = useState(null);
+  const [deleting, setDeleting]     = useState(false);
+
+  // Snackbar
+  const [snack, setSnack]           = useState({ open: false, message: '', severity: 'success' });
+
+  const showSnack = (message, severity = 'success') =>
+    setSnack({ open: true, message, severity });
+
+  // ── Data ──────────────────────────────────────────────────────────────────
   const fetchTasks = useCallback(async () => {
     try {
       let url = `/tasks?limit=50`;
       if (statusFilter) url += `&status=${statusFilter}`;
-      if (search) url += `&search=${encodeURIComponent(search)}`;
-
+      if (search)       url += `&search=${encodeURIComponent(search)}`;
       const res = await api.get(url);
-      if (res.data.success) {
-        setTasks(res.data.data);
-      }
-    } catch (error) {
-      console.error('Failed to fetch tasks', error);
+      if (res.data.success) setTasks(res.data.data);
+    } catch {
+      showSnack('Failed to load tasks', 'error');
     } finally {
       setLoading(false);
     }
   }, [statusFilter, search]);
 
   useEffect(() => {
-    // Debounce search
-    const delay = setTimeout(() => {
-      fetchTasks();
-    }, 300);
-    return () => clearTimeout(delay);
+    const t = setTimeout(fetchTasks, 300);
+    return () => clearTimeout(t);
   }, [fetchTasks]);
 
+  // ── Modal helpers ─────────────────────────────────────────────────────────
   const openModal = (task = null) => {
+    setFormError('');
     if (task) {
       setEditingTask(task);
       setTitle(task.title);
@@ -106,183 +200,242 @@ export default function Tasks() {
     setShowModal(true);
   };
 
-  const closeModal = () => {
-    setShowModal(false);
-    setEditingTask(null);
-  };
+  const closeModal = () => { setShowModal(false); setEditingTask(null); };
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (!title.trim()) { setFormError('Title is required'); return; }
+    setSaving(true);
+    setFormError('');
     try {
-      const payload = { title, description, status, dueDate: dueDate || undefined };
+      const payload = { title: title.trim(), description, status, dueDate: dueDate || undefined };
       if (editingTask) {
         await api.put(`/tasks/${editingTask._id}`, payload);
+        showSnack('Task updated');
       } else {
         await api.post('/tasks', payload);
+        showSnack('Task created');
       }
       closeModal();
       fetchTasks();
-    } catch (error) {
-      console.error('Failed to save task', error);
-      alert('Failed to save task');
+    } catch {
+      setFormError('Failed to save task. Please try again.');
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this task?')) return;
+  // ── Delete ────────────────────────────────────────────────────────────────
+  const handleDeleteConfirm = async () => {
+    if (!deleteId) return;
+    setDeleting(true);
     try {
-      await api.delete(`/tasks/${id}`);
+      await api.delete(`/tasks/${deleteId}`);
+      setDeleteId(null);
       fetchTasks();
-    } catch (error) {
-      console.error('Failed to delete task', error);
+      showSnack('Task deleted');
+    } catch {
+      showSnack('Failed to delete task', 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
+  // ── Toggle status ─────────────────────────────────────────────────────────
   const toggleStatus = async (task) => {
     const newStatus = task.status === 'DONE' ? 'TODO' : 'DONE';
     try {
       await api.put(`/tasks/${task._id}`, { status: newStatus });
       fetchTasks();
-    } catch (error) {
-      console.error('Failed to update status', error);
+    } catch {
+      showSnack('Failed to update task', 'error');
     }
   };
 
+  // ─────────────────────────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
+      {/* Header */}
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white">Tasks</h1>
           <p className="text-gray-400 mt-1">Manage your to-dos and action items.</p>
         </div>
-        <button 
+        <Button
+          variant="contained"
+          color="primary"
+          startIcon={<AddIcon />}
           onClick={() => openModal()}
-          className="bg-brand-accent hover:bg-[#d6b01a] text-gray-900 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 max-w-max"
+          sx={{ maxWidth: 'max-content' }}
         >
-          <Plus className="w-5 h-5" /> Add Task
-        </button>
+          Add Task
+        </Button>
       </header>
 
-      {/* Filters and Search */}
+      {/* Filters */}
       <div className="flex flex-col md:flex-row gap-4">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
-          <input 
-            type="text" 
-            placeholder="Search tasks..." 
-            className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg pl-10 pr-4 py-2 focus:outline-none focus:border-brand-accent transition-colors"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <select 
-          className="bg-gray-800 border border-gray-700 text-white rounded-lg px-4 py-2 focus:outline-none focus:border-brand-accent w-full md:w-48"
+        <TextField
+          placeholder="Search tasks..."
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchIcon sx={{ color: 'text.disabled' }} />
+              </InputAdornment>
+            ),
+          }}
+          sx={{ flex: 1 }}
+        />
+        <TextField
+          select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={e => setStatusFilter(e.target.value)}
+          sx={{ width: { xs: '100%', md: 192 } }}
         >
-          <option value="">All Statuses</option>
-          <option value="TODO">To Do</option>
-          <option value="IN_PROGRESS">In Progress</option>
-          <option value="DONE">Done</option>
-        </select>
+          <MenuItem value="">All Statuses</MenuItem>
+          {STATUS_OPTIONS.map(o => (
+            <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>
+          ))}
+        </TextField>
       </div>
 
       {/* Task List */}
       {loading ? (
-        <div className="flex justify-center p-12">
-          <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-accent border-b-2"></div>
-        </div>
+        <TaskSkeleton />
       ) : tasks.length === 0 ? (
         <div className="bg-gray-800/50 border border-gray-700 rounded-xl p-12 text-center">
           <CheckSquare className="w-12 h-12 text-gray-600 mx-auto mb-4" />
           <h3 className="text-lg font-medium text-gray-300">No tasks found</h3>
-          <p className="text-gray-500 mt-2">Create a new task to get started.</p>
+          <p className="text-gray-500 mt-2 mb-6">Create a new task to get started.</p>
+          <Button variant="contained" color="primary" startIcon={<AddIcon />} onClick={() => openModal()}>
+            Create Task
+          </Button>
         </div>
       ) : (
         <div className="space-y-3">
           {tasks.map(task => (
-            <TaskItem 
-              key={task._id} 
-              task={task} 
-              toggleStatus={toggleStatus} 
-              openModal={openModal} 
-              handleDelete={handleDelete} 
+            <TaskItem
+              key={task._id}
+              task={task}
+              toggleStatus={toggleStatus}
+              openModal={openModal}
+              onDeleteClick={id => setDeleteId(id)}
             />
           ))}
         </div>
       )}
 
-      {/* Task Modal */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-          <div className="bg-gray-900 border border-gray-700 rounded-xl shadow-2xl w-full max-w-lg overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-800 flex justify-between items-center">
-              <h2 className="text-xl font-bold text-white">{editingTask ? 'Edit Task' : 'New Task'}</h2>
-              <button onClick={closeModal} className="text-gray-400 hover:text-white">&times;</button>
+      {/* ── Create / Edit Dialog ── */}
+      <Dialog
+        open={showModal}
+        onClose={closeModal}
+        maxWidth="sm"
+        fullWidth
+        aria-labelledby="task-dialog-title"
+        aria-describedby="task-dialog-desc"
+      >
+        <form onSubmit={handleSave}>
+          <DialogTitle id="task-dialog-title">
+            {editingTask ? 'Edit Task' : 'New Task'}
+          </DialogTitle>
+          <DialogContent id="task-dialog-desc" sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, pt: '20px !important' }}>
+            <TextField
+              label="Title"
+              required
+              autoFocus
+              value={title}
+              onChange={e => { setTitle(e.target.value); setFormError(''); }}
+              error={!!formError}
+              helperText={formError || ' '}
+              inputProps={{ maxLength: 200 }}
+            />
+            <TextField
+              label="Description"
+              multiline
+              minRows={3}
+              value={description}
+              onChange={e => setDescription(e.target.value)}
+              placeholder="Optional details..."
+            />
+            <div className="grid grid-cols-2 gap-4">
+              <TextField
+                select
+                label="Status"
+                value={status}
+                onChange={e => setStatus(e.target.value)}
+              >
+                {STATUS_OPTIONS.map(o => (
+                  <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                label="Due Date"
+                type="date"
+                value={dueDate}
+                onChange={e => setDueDate(e.target.value)}
+                InputLabelProps={{ shrink: true }}
+                inputProps={{ style: { colorScheme: 'dark' } }}
+              />
             </div>
-            <form onSubmit={handleSave} className="p-6 space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-1">Title</label>
-                <input 
-                  type="text" 
-                  required
-                  className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-4 py-2 focus:outline-none focus:border-brand-accent"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Task title..."
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-1">Description</label>
-                <textarea 
-                  className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-4 py-2 focus:outline-none focus:border-brand-accent min-h-[100px]"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Optional details..."
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-1">Status</label>
-                  <select 
-                    className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-4 py-2 focus:outline-none focus:border-brand-accent"
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value)}
-                  >
-                    <option value="TODO">To Do</option>
-                    <option value="IN_PROGRESS">In Progress</option>
-                    <option value="DONE">Done</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-1">Due Date</label>
-                  <input 
-                    type="date" 
-                    className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-4 py-2 focus:outline-none focus:border-brand-accent [color-scheme:dark]"
-                    value={dueDate}
-                    onChange={(e) => setDueDate(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div className="pt-4 flex justify-end gap-3">
-                <button 
-                  type="button" 
-                  onClick={closeModal}
-                  className="px-4 py-2 text-gray-300 hover:text-white transition-colors"
-                >
-                  Cancel
-                </button>
-                <button 
-                  type="submit" 
-                  className="bg-brand-accent hover:bg-[#d6b01a] text-gray-900 px-6 py-2 rounded-lg font-medium transition-colors"
-                >
-                  Save Task
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={closeModal} color="inherit" disabled={saving}>Cancel</Button>
+            <Button
+              type="submit"
+              variant="contained"
+              color="primary"
+              disabled={saving}
+              startIcon={saving ? null : undefined}
+            >
+              {saving ? 'Saving…' : 'Save Task'}
+            </Button>
+          </DialogActions>
+        </form>
+      </Dialog>
+
+      {/* ── Delete Confirm Dialog ── */}
+      <Dialog
+        open={!!deleteId}
+        onClose={() => setDeleteId(null)}
+        maxWidth="xs"
+        fullWidth
+        aria-labelledby="delete-dialog-title"
+        aria-describedby="delete-dialog-desc"
+      >
+        <DialogTitle id="delete-dialog-title">Delete Task?</DialogTitle>
+        <DialogContent id="delete-dialog-desc">
+          <p className="text-gray-300">This action cannot be undone.</p>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleteId(null)} color="inherit" disabled={deleting}>Cancel</Button>
+          <Button
+            onClick={handleDeleteConfirm}
+            color="error"
+            variant="contained"
+            disabled={deleting}
+          >
+            {deleting ? 'Deleting…' : 'Delete'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* ── Snackbar ── */}
+      <Snackbar
+        open={snack.open}
+        autoHideDuration={3500}
+        onClose={() => setSnack(s => ({ ...s, open: false }))}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert
+          onClose={() => setSnack(s => ({ ...s, open: false }))}
+          severity={snack.severity}
+          variant="standard"
+          sx={{ minWidth: 280 }}
+        >
+          {snack.message}
+        </Alert>
+      </Snackbar>
     </div>
   );
 }

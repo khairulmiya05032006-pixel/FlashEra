@@ -134,13 +134,15 @@ export default function ChatLayout() {
           onSend={handleSend}
           onStop={stopStream}
           isStreaming={isStreaming}
-          attachments={[]}
-          onRemoveAttachment={(idx) => setAttachments(prev => prev.filter((_, i) => i !== idx))}}
-          onOpenAttachMenu={() => setAttachModalOpen(true)}}
+          attachments={attachments}
+          onRemoveAttachment={(idx) => setAttachments(prev => prev.filter((_, i) => i !== idx))}
+          onOpenAttachMenu={() => setAttachModalOpen(true)}
         />
       </Box>
     </Box>
   );
 }
+
+
 
 

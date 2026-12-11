@@ -6,9 +6,13 @@ import App from './App.jsx'
 import 'bootstrap/dist/css/bootstrap.min.css'
 // 2. Tailwind CSS SECOND
 import './index.css'
+// 3. MUI ThemeProvider (no CssBaseline — Bootstrap+Tailwind handle resets)
+import FlasheraThemeProvider from './theme/ThemeProvider.jsx'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    <FlasheraThemeProvider>
+      <App />
+    </FlasheraThemeProvider>
   </React.StrictMode>,
 )

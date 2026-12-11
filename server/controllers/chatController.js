@@ -235,13 +235,13 @@ exports.sendMessage = async (req, res) => {
     try {
       for await (const chunk of stream) {
         if (isAborted || req.destroyed) break;
-        console.log('Server yielding:', chunk); partialText += chunk;
+        partialText += chunk;
         sendEvent('chunk', { text: chunk });
       }
       
       clearInterval(heartbeat);
 
-      if (!isAborted && !req.destroyed && partialText) {
+      if (!isAborted && !req.destroyed) {
         isFinished = true;
         const assistantMsg = await ChatMessage.create({
           conversationId: conversation._id,
@@ -256,7 +256,7 @@ exports.sendMessage = async (req, res) => {
       }
     } catch (err) {
       clearInterval(heartbeat);
-      if (!isAborted && !req.destroyed && partialText) {
+      if (!isAborted && !req.destroyed) {
         console.error("Stream error:", err);
         sendEvent('error', { code: err.status || 500, message: err.message || 'Stream failed' });
         res.end();
@@ -330,11 +330,11 @@ exports.regenerateMessage = async (req, res) => {
     try {
       for await (const chunk of stream) {
         if (isAborted || req.destroyed) break;
-        console.log('Server yielding:', chunk); partialText += chunk;
+        partialText += chunk;
         sendEvent('chunk', { text: chunk });
       }
       clearInterval(heartbeat);
-      if (!isAborted && !req.destroyed && partialText) {
+      if (!isAborted && !req.destroyed) {
         isFinished = true;
         const assistantMsg = await ChatMessage.create({
           conversationId: conversation._id, userId: req.user._id, role: 'assistant', content: partialText, model: conversation.model, interrupted: false
@@ -344,7 +344,7 @@ exports.regenerateMessage = async (req, res) => {
       }
     } catch (err) {
       clearInterval(heartbeat);
-      if (!isAborted && !req.destroyed && partialText) {
+      if (!isAborted && !req.destroyed) {
         console.error("Stream error:", err);
         sendEvent('error', { code: err.status || 500, message: err.message || 'Stream failed' });
         res.end();
@@ -372,6 +372,8 @@ exports.deleteLastMessage = async (req, res) => {
     res.status(500).json({ success: false, message: 'Server error deleting message.' });
   }
 };
+
+
 
 
 

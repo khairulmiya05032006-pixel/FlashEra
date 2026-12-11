@@ -56,8 +56,8 @@ const generateText = async ({ system, prompt, maxTokens = 1024, temperature = 0.
       if (error instanceof AIError) throw error;
       
       const msg = error.message?.toLowerCase() || '';
-      if (msg.includes('429') || msg.includes('quota') || msg.includes('rate limit')) {
-        throw new AIError(429, 'Too many requests. Wait a moment.');
+      if (error.status === 429 || msg.includes('429') || msg.includes('quota') || msg.includes('rate limit')) {
+        throw new AIError(429, 'You have exceeded your AI quota. Please try again later.');
       }
       throw new AIError(502, 'AI returned an unexpected response.');
     }
@@ -93,13 +93,16 @@ const streamText = async function* ({ system, messages, temperature = 0.7 }) {
       }
     }
   } catch (error) {
-    console.error('[AI Stream Error]:', error);
-    if (error.message?.toLowerCase().includes('quota') || error.message?.toLowerCase().includes('rate limit')) {
-      throw new AIError(429, 'Too many requests. Wait a moment.');
+    console.error('[AI Stream Error]:', error.message ? (error.message.length > 200 ? error.message.substring(0, 200) + '...' : error.message) : error);
+    if (error.status === 429 || error.message?.toLowerCase().includes('429') || error.message?.toLowerCase().includes('quota') || error.message?.toLowerCase().includes('rate limit')) {
+      throw new AIError(429, 'You have exceeded your AI quota. Please try again later.');
     }
     throw new AIError(502, 'AI returned an unexpected response.');
   }
 };
 
 module.exports = { generateText, streamText, AIError };
+
+
+
 

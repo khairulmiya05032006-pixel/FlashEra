@@ -19,6 +19,8 @@ import SaveIcon from '@mui/icons-material/Save';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { Bold, Italic, Underline, Strikethrough, Heading1, Heading2 } from 'lucide-react';
 import api from '../services/api';
+import AiPromptBox from '../components/ai/AiPromptBox';
+import { useAi } from '../hooks/useAi';
 
 // ── Color palette (preserved exactly) ────────────────────────────────────────
 const colorOptions = [
@@ -55,6 +57,7 @@ export default function NoteEditor() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResult, setAiResult]   = useState(null);
   const [aiError, setAiError]     = useState('');
+  const ai = useAi();
 
   // Delete confirm dialog
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -126,22 +129,46 @@ export default function NoteEditor() {
   };
 
   // AI
-  const handleAiAction = async (mode) => {
+  const handleAiPrompt = async (prompt) => {
     const rawText = stripHtml(content);
     if (!rawText.trim()) return;
-    setAiMode(mode);
-    setAiResult(null);
-    setAiError('');
-    setShowAiModal(true);
-    setAiLoading(true);
+    
+    // Keyword routing
+    const lower = prompt.toLowerCase();
+    
     try {
-      const endpoint = mode === 'summarize' ? '/ai/summarize' : '/ai/extract-tasks';
-      const res = await api.post(endpoint, { content: rawText });
-      if (res.data.success) setAiResult(res.data.data);
+      if (lower.includes('task') || lower.includes('todo')) {
+        const res = await ai.request('extractTasks', { content: rawText });
+        if (res && res.tasks) {
+          // auto apply tasks
+          for (const task of res.tasks) {
+            await api.post('/tasks', { title: task.title, status: 'TODO', priority: task.priority });
+          }
+          alert(`Successfully extracted and saved ${res.tasks.length} tasks!`);
+        }
+      } else if (lower.includes('summarize') || lower.includes('summary')) {
+        const res = await ai.request('summarizeNote', { content: rawText });
+        if (res && res.summary) {
+          const summaryHtml = `<blockquote><strong>AI Summary:</strong><br/>${res.summary.replace(/\n/g, '<br/>')}</blockquote><br/>`;
+          const newContent = summaryHtml + content;
+          setContent(newContent);
+          if (editorRef.current) editorRef.current.innerHTML = newContent;
+          saveNote(title, newContent, color);
+        }
+      } else if (lower.includes('improve') || lower.includes('rewrite') || lower.includes('professional')) {
+        const res = await ai.request('improveWriting', { content: rawText, instruction: prompt });
+        if (res && res.improved) {
+          const newContent = res.improved;
+          setContent(newContent);
+          if (editorRef.current) editorRef.current.innerHTML = newContent;
+          saveNote(title, newContent, color);
+        }
+      } else {
+        // default fallback if keywords don't match
+        ai.setError("I didn't recognize that command. Try 'summarize', 'improve', or 'extract tasks'.");
+      }
     } catch (err) {
-      setAiError(err.response?.data?.message || 'Failed to process AI request.');
-    } finally {
-      setAiLoading(false);
+      // useAi handles setting ai.error
     }
   };
 
@@ -262,27 +289,13 @@ export default function NoteEditor() {
           ))}
         </div>
 
-        <div className="flex items-center gap-2 mt-2 md:mt-0">
-          <Button
-            size="small"
-            variant="contained"
-            color="primary"
-            startIcon={<AutoFixHighIcon sx={{ width: 14, height: 14 }} />}
-            onClick={() => handleAiAction('summarize')}
-            sx={{ fontSize: '0.75rem', py: 0.75, px: 1.5 }}
-          >
-            Summarize
-          </Button>
-          <Button
-            size="small"
-            variant="contained"
-            color="primary"
-            startIcon={<ChecklistIcon sx={{ width: 14, height: 14 }} />}
-            onClick={() => handleAiAction('tasks')}
-            sx={{ fontSize: '0.75rem', py: 0.75, px: 1.5 }}
-          >
-            Extract Tasks
-          </Button>
+        <div className="flex-1 max-w-md ml-4 mt-2 md:mt-0">
+          <AiPromptBox 
+            onSubmit={handleAiPrompt} 
+            isLoading={ai.isLoading} 
+            error={ai.error} 
+            placeholder="Ask AI to summarize, improve, or extract tasks..." 
+          />
         </div>
       </div>
 
@@ -298,49 +311,6 @@ export default function NoteEditor() {
         style={{ minHeight: '400px' }}
       />
 
-      {/* AI Dialog */}
-      <Dialog
-        open={showAiModal}
-        onClose={() => setShowAiModal(false)}
-        maxWidth="sm"
-        fullWidth
-        aria-labelledby="ai-dialog-title"
-        aria-describedby="ai-dialog-desc"
-      >
-        <DialogTitle id="ai-dialog-title" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <AutoFixHighIcon sx={{ color: 'primary.main' }} />
-          {aiMode === 'summarize' ? 'AI Summary' : 'Extracted Tasks'}
-        </DialogTitle>
-        <DialogContent id="ai-dialog-desc">
-          {aiLoading ? (
-            <div className="flex flex-col items-center justify-center py-8 gap-4">
-              <CircularProgress color="primary" size={40} />
-              <p className="text-gray-400 text-sm">Gemini is thinking...</p>
-            </div>
-          ) : aiError ? (
-            <Alert severity="error" variant="standard">{aiError}</Alert>
-          ) : aiResult ? (
-            <div className="text-gray-200 text-sm whitespace-pre-wrap pt-2">
-              {aiMode === 'tasks' && Array.isArray(aiResult) ? (
-                <ul className="list-disc pl-5 space-y-2">
-                  {aiResult.map((t, i) => <li key={i}>{t}</li>)}
-                </ul>
-              ) : aiResult}
-            </div>
-          ) : null}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setShowAiModal(false)} color="inherit">Cancel</Button>
-          <Button
-            onClick={applyAiResult}
-            variant="contained"
-            color="primary"
-            disabled={aiLoading || !!aiError || !aiResult}
-          >
-            Apply
-          </Button>
-        </DialogActions>
-      </Dialog>
 
       {/* Delete Confirm Dialog */}
       <Dialog
@@ -365,3 +335,5 @@ export default function NoteEditor() {
     </div>
   );
 }
+
+

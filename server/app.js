@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
 const session = require('express-session');
@@ -98,6 +98,7 @@ const meetingRoutes = require('./routes/meetings');
 const documentRoutes = require('./routes/documents');
 const folderRoutes = require('./routes/folders');
 const aiRoutes = require('./routes/ai');
+const chatRoutes = require('./routes/chat');
 const searchRoutes = require('./routes/search');
 const notificationRoutes = require('./routes/notifications');
 
@@ -117,6 +118,7 @@ app.use('/api/meetings', meetingRoutes);
 app.use('/api/documents', documentRoutes);
 app.use('/api/folders', folderRoutes);
 app.use('/api/ai', aiRoutes);
+app.use('/api/chat', chatRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/notifications', notificationRoutes);
 
@@ -148,3 +150,4 @@ app.use((err, req, res, next) => {
 });
 
 module.exports = app;
+

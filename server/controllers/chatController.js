@@ -257,7 +257,7 @@ exports.sendMessage = async (req, res) => {
     } catch (err) {
       clearInterval(heartbeat);
       if (!isAborted ) {
-        console.error("Stream error:", err);
+        if (err.status !== 429) console.error("Stream error:", err);
         sendEvent('error', { code: err.status || 500, message: err.message || 'Stream failed' });
         res.end();
       }
@@ -345,7 +345,7 @@ exports.regenerateMessage = async (req, res) => {
     } catch (err) {
       clearInterval(heartbeat);
       if (!isAborted ) {
-        console.error("Stream error:", err);
+        if (err.status !== 429) console.error("Stream error:", err);
         sendEvent('error', { code: err.status || 500, message: err.message || 'Stream failed' });
         res.end();
       }
@@ -372,6 +372,8 @@ exports.deleteLastMessage = async (req, res) => {
     res.status(500).json({ success: false, message: 'Server error deleting message.' });
   }
 };
+
+
 
 
 

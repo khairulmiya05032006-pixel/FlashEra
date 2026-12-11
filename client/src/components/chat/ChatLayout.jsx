@@ -4,6 +4,8 @@ import { Box, Typography, IconButton, CircularProgress } from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
 import AddIcon from '@mui/icons-material/Add';
 import ChatInput from './ChatInput';
+import ChatSidebar from './ChatSidebar';
+import AttachContextModal from './AttachContextModal';
 import MessageBubble, { StreamingBubble } from './MessageBubble';
 import { chatApi } from '../../services/chatApi';
 import { useChatStream } from '../../hooks/chat/useChatStream';
@@ -19,6 +21,8 @@ export default function ChatLayout() {
   const [streamData, setStreamData] = useState({ text: '', error: null });
   
   const messagesEndRef = useRef(null);
+  const [attachments, setAttachments] = useState([]);
+  const [attachModalOpen, setAttachModalOpen] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -51,7 +55,9 @@ export default function ChatLayout() {
     }
   };
 
-  const handleSend = async (text, attachments = []) => {
+  const handleSend = async (text) => {
+    const currentAttachments = [...attachments];
+    setAttachments([]);
     let currentId = id;
     if (!currentId) {
       const res = await chatApi.createConversation({ title: 'New chat' });
@@ -59,13 +65,13 @@ export default function ChatLayout() {
       navigate(`/chat/${currentId}`, { replace: true });
     }
 
-    const tempUserMsg = { _id: Date.now(), role: 'user', content: text, attachments };
+    const tempUserMsg = { _id: Date.now(), role: 'user', content: text, attachments: currentAttachments };
     setMessages(prev => [...prev, tempUserMsg]);
     setStreamData({ text: '', error: null });
 
     await streamMessage({
       url: `/api/chat/conversations/${currentId}/messages`,
-      body: { content: text, attachments },
+      body: { content: text, attachments: currentAttachments },
       onChunk: (chunk) => setStreamData(prev => ({ ...prev, text: prev.text + chunk })),
       onDone: (data) => {
          if (data.interrupted) {
@@ -83,18 +89,7 @@ export default function ChatLayout() {
   return (
     <Box className="flex h-screen bg-black overflow-hidden">
       {/* Sidebar Placeholder */}
-      <Box className="w-64 border-r border-gray-800 bg-gray-900 hidden md:flex flex-col">
-        <Box className="p-4 border-b border-gray-800 flex justify-between items-center">
-          <Typography variant="h6" className="text-white">Chat</Typography>
-          <IconButton size="small" onClick={() => navigate('/chat')} sx={{ color: 'white' }}>
-            <AddIcon />
-          </IconButton>
-        </Box>
-        <Box className="flex-1 p-4 overflow-y-auto">
-          {/* Conversation list goes here */}
-          <Typography color="text.secondary" variant="body2">History coming soon...</Typography>
-        </Box>
-      </Box>
+      <ChatSidebar />
 
       {/* Main Chat Area */}
       <Box className="flex-1 flex flex-col relative">
@@ -140,10 +135,12 @@ export default function ChatLayout() {
           onStop={stopStream}
           isStreaming={isStreaming}
           attachments={[]}
-          onRemoveAttachment={() => {}}
-          onOpenAttachMenu={() => {}}
+          onRemoveAttachment={(idx) => setAttachments(prev => prev.filter((_, i) => i !== idx))}}
+          onOpenAttachMenu={() => setAttachModalOpen(true)}}
         />
       </Box>
     </Box>
   );
 }
+
+

@@ -20,6 +20,7 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { Bold, Italic, Underline, Strikethrough, Heading1, Heading2 } from 'lucide-react';
 import api from '../services/api';
 import AiPromptBox from '../components/ai/AiPromptBox';
+import { AiResultDialog, AiTasksDialog } from '../components/ai/AiResultDialog';
 import { useAi } from '../hooks/useAi';
 
 // ── Color palette (preserved exactly) ────────────────────────────────────────
@@ -129,66 +130,78 @@ export default function NoteEditor() {
   };
 
   // AI
+  const [aiDialog, setAiDialog] = useState({ open: false, mode: null, text: '', tasks: [] });
+
   const handleAiPrompt = async (prompt) => {
-    const rawText = stripHtml(content);
-    if (!rawText.trim()) return;
-    
-    // Keyword routing
+    if (!prompt.trim() || ai.isLoading) return;
     const lower = prompt.toLowerCase();
-    
+    const rawText = editorRef.current?.innerText || '';
+
+    if (!rawText.trim() && (lower.includes('summarize') || lower.includes('improve') || lower.includes('task'))) {
+      ai.setError("Your note is empty. Please write something first.");
+      return;
+    }
+
     try {
-      if (lower.includes('task') || lower.includes('todo')) {
+      if (lower.includes('task')) {
         const res = await ai.request('extractTasks', { content: rawText });
         if (res && res.tasks) {
-          // auto apply tasks
-          for (const task of res.tasks) {
-            await api.post('/tasks', { title: task.title, status: 'TODO', priority: task.priority });
-          }
-          alert(`Successfully extracted and saved ${res.tasks.length} tasks!`);
+          setAiDialog({ open: true, mode: 'tasks', tasks: res.tasks, text: '' });
         }
-      } else if (lower.includes('summarize') || lower.includes('summary')) {
-        const res = await ai.request('summarizeNote', { content: rawText });
+      } else if (lower.includes('summarize')) {
+        const res = await ai.request('summarizeNote', { content: rawText, instruction: prompt });
         if (res && res.summary) {
-          const summaryHtml = `<blockquote><strong>AI Summary:</strong><br/>${res.summary.replace(/\n/g, '<br/>')}</blockquote><br/>`;
-          const newContent = summaryHtml + content;
-          setContent(newContent);
-          if (editorRef.current) editorRef.current.innerHTML = newContent;
-          saveNote(title, newContent, color);
+          setAiDialog({ open: true, mode: 'summarize', text: res.summary, tasks: [] });
         }
       } else if (lower.includes('improve') || lower.includes('rewrite') || lower.includes('professional')) {
         const res = await ai.request('improveWriting', { content: rawText, instruction: prompt });
         if (res && res.improved) {
-          const newContent = res.improved;
-          setContent(newContent);
-          if (editorRef.current) editorRef.current.innerHTML = newContent;
-          saveNote(title, newContent, color);
+          setAiDialog({ open: true, mode: 'improve', text: res.improved, tasks: [] });
+        }
+      } else if (lower.includes('title')) {
+        const res = await ai.request('generateTitle', { content: rawText, instruction: prompt });
+        if (res && res.title) {
+          setAiDialog({ open: true, mode: 'title', text: res.title, tasks: [] });
         }
       } else {
-        // default fallback if keywords don't match
-        ai.setError("I didn't recognize that command. Try 'summarize', 'improve', or 'extract tasks'.");
+        // Continue writing fallback
+        const res = await ai.request('continueWriting', { content: rawText, instruction: prompt });
+        if (res && res.continued) {
+          setAiDialog({ open: true, mode: 'continue', text: res.continued, tasks: [] });
+        }
       }
     } catch (err) {
       // useAi handles setting ai.error
     }
   };
 
-  const applyAiResult = async () => {
-    if (aiMode === 'summarize' && typeof aiResult === 'string') {
-      const summaryHtml = `<blockquote><strong>AI Summary:</strong><br/>${aiResult.replace(/\n/g, '<br/>')}</blockquote><br/>`;
-      const newContent = summaryHtml + content;
-      setContent(newContent);
-      if (editorRef.current) editorRef.current.innerHTML = newContent;
-      saveNote(title, newContent, color);
-      setShowAiModal(false);
-    } else if (aiMode === 'tasks' && Array.isArray(aiResult)) {
-      try {
-        for (const taskStr of aiResult) {
-          await api.post('/tasks', { title: taskStr, status: 'TODO' });
-        }
-        setShowAiModal(false);
-      } catch {
-        setAiError('Failed to save tasks.');
+  const handleInsertText = (text) => {
+    let newContent = content;
+    if (aiDialog.mode === 'summarize') {
+      newContent = `<blockquote><strong>AI Summary:</strong><br/>${text.replace(/\n/g, '<br/>')}</blockquote><br/>` + content;
+    } else if (aiDialog.mode === 'title') {
+      setTitle(text.replace(/["']/g, ''));
+      saveNote(text.replace(/["']/g, ''), content, color);
+      return;
+    } else if (aiDialog.mode === 'improve') {
+      newContent = text;
+    } else if (aiDialog.mode === 'continue') {
+      newContent = content + '<br/>' + text.replace(/\n/g, '<br/>');
+    }
+    
+    setContent(newContent);
+    if (editorRef.current) editorRef.current.innerHTML = newContent;
+    saveNote(title, newContent, color);
+  };
+
+  const handleAddTasks = async (tasksToAdd) => {
+    try {
+      for (const task of tasksToAdd) {
+        await api.post('/tasks', { title: task.title || task, status: 'TODO' });
       }
+      alert(`Added ${tasksToAdd.length} tasks successfully!`);
+    } catch (err) {
+      alert("Failed to add tasks.");
     }
   };
 
@@ -312,6 +325,21 @@ export default function NoteEditor() {
       />
 
 
+      <AiResultDialog 
+        open={aiDialog.open && aiDialog.mode !== 'tasks'} 
+        onClose={() => setAiDialog({ ...aiDialog, open: false })} 
+        onInsert={handleInsertText} 
+        resultText={aiDialog.text}
+        title={`AI Result: ${aiDialog.mode}`}
+      />
+      
+      <AiTasksDialog
+        open={aiDialog.open && aiDialog.mode === 'tasks'}
+        onClose={() => setAiDialog({ ...aiDialog, open: false })}
+        onAddTasks={handleAddTasks}
+        tasks={aiDialog.tasks}
+      />
+
       {/* Delete Confirm Dialog */}
       <Dialog
         open={showDeleteDialog}
@@ -335,5 +363,8 @@ export default function NoteEditor() {
     </div>
   );
 }
+
+
+
 
 

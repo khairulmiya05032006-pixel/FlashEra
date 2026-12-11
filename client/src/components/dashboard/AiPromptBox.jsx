@@ -3,34 +3,43 @@ import { Paper, InputBase, IconButton, CircularProgress, Fade, Typography } from
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import KeyboardReturnIcon from '@mui/icons-material/KeyboardReturn';
 import { useAi } from '../../hooks/useAi';
+import { AiTasksDialog } from '../ai/AiResultDialog';
 import api from '../../services/api';
 
 export default function DashboardAiPromptBox({ onSuccess }) {
   const [prompt, setPrompt] = useState('');
   const ai = useAi();
 
+  const [aiTasksDialog, setAiTasksDialog] = useState({ open: false, tasks: [] });
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!prompt.trim() || ai.isLoading) return;
     
     try {
-      // The dashboard prompt acts as a global task extractor
       const res = await ai.request('extractTasks', { content: prompt });
-      if (res && res.tasks) {
-        let count = 0;
-        for (const task of res.tasks) {
-          await api.post('/tasks', { title: task.title, status: 'TODO', priority: task.priority });
-          count++;
-        }
-        if (count > 0) {
-          alert(`Successfully extracted and created ${count} tasks!`);
-          setPrompt('');
-        } else {
-          ai.setError("No tasks could be extracted from your input.");
-        }
+      if (res && res.tasks && res.tasks.length > 0) {
+        setAiTasksDialog({ open: true, tasks: res.tasks });
+      } else {
+        ai.setError("No tasks could be extracted from your input.");
       }
     } catch (err) {
-      // ai hook handles setting the error
+      // ai hook handles error
+    }
+  };
+
+  const handleAddTasks = async (tasksToAdd) => {
+    try {
+      let count = 0;
+      for (const task of tasksToAdd) {
+        await api.post('/tasks', { title: task.title || task, status: 'TODO', priority: task.priority || 'medium' });
+        count++;
+      }
+      alert(`Successfully added ${count} tasks!`);
+      setPrompt('');
+      if (onSuccess) onSuccess();
+    } catch (err) {
+      ai.setError("Failed to add tasks.");
     }
   };
 
@@ -89,6 +98,12 @@ export default function DashboardAiPromptBox({ onSuccess }) {
           {ai.error}
         </Typography>
       </Fade>
+      <AiTasksDialog
+        open={aiTasksDialog.open}
+        onClose={() => setAiTasksDialog({ ...aiTasksDialog, open: false })}
+        onAddTasks={handleAddTasks}
+        tasks={aiTasksDialog.tasks}
+      />
     </>
   );
 }

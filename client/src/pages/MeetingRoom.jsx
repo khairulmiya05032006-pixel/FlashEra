@@ -5,6 +5,7 @@ import { Mic, MicOff, Video as VideoIcon, VideoOff, PhoneOff, MonitorUp, Monitor
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import AiPromptBox from '../components/ai/AiPromptBox';
+import { AiTasksDialog } from '../components/ai/AiResultDialog';
 import { useAi } from '../hooks/useAi';
 
 export default function MeetingRoom() {
@@ -28,6 +29,8 @@ export default function MeetingRoom() {
 
   const ai = useAi();
 
+  const [aiTasksDialog, setAiTasksDialog] = useState({ open: false, tasks: [] });
+
   const handleAiPrompt = async (prompt) => {
     const lower = prompt.toLowerCase();
     
@@ -48,11 +51,7 @@ export default function MeetingRoom() {
       } else if (lower.includes('task') || lower.includes('action')) {
         const res = await ai.request('meetingActionItems', { content: chatContent });
         if (res && res.tasks) {
-          for (const task of res.tasks) {
-            await api.post('/tasks', { title: task.title, status: 'TODO', priority: task.priority });
-          }
-          const aiMsg = { sender: 'AI Assistant', text: `Extracted ${res.tasks.length} action items and saved them to your Tasks.`, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), system: false };
-          setMessages(prev => [...prev, aiMsg]);
+          setAiTasksDialog({ open: true, tasks: res.tasks });
         }
       } else {
         ai.setError("Try asking to 'generate title' or 'extract action items'.");
@@ -61,7 +60,19 @@ export default function MeetingRoom() {
       // useAi handles setting ai.error
     }
   };
-  
+
+  const handleAddTasks = async (tasksToAdd) => {
+    try {
+      for (const task of tasksToAdd) {
+        await api.post('/tasks', { title: task.title, status: 'TODO', priority: task.priority });
+      }
+      const aiMsg = { sender: 'AI Assistant', text: `Extracted ${tasksToAdd.length} action items and saved them to your Tasks.`, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), system: false };
+      setMessages(prev => [...prev, aiMsg]);
+    } catch (err) {
+      ai.setError("Failed to save tasks.");
+    }
+  };
+
   const socketRef = useRef();
   const localVideoRef = useRef();
   const peersRef = useRef({});
@@ -495,6 +506,13 @@ export default function MeetingRoom() {
           </div>
         </form>
       </div>
+      {/* AI Tasks Dialog */}
+      <AiTasksDialog
+        open={aiTasksDialog.open}
+        onClose={() => setAiTasksDialog({ ...aiTasksDialog, open: false })}
+        onAddTasks={handleAddTasks}
+        tasks={aiTasksDialog.tasks}
+      />
     </div>
   );
 }

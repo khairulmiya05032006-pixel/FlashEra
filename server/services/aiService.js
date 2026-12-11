@@ -66,4 +66,40 @@ const generateText = async ({ system, prompt, maxTokens = 1024, temperature = 0.
   return Promise.race([fetchPromise(), timeoutPromise]);
 };
 
-module.exports = { generateText, AIError };
+/**
+ * Streams Gemini text generation.
+ * Yields chunks of text.
+ */
+const streamText = async function* ({ system, messages, temperature = 0.7 }) {
+  if (!ai) {
+    throw new AIError(503, 'AI is not configured');
+  }
+  
+  const modelName = env.GEMINI_MODEL || 'gemini-1.5-flash';
+  
+  try {
+    const stream = await ai.models.generateContentStream({
+      model: modelName,
+      contents: messages,
+      config: {
+        systemInstruction: system,
+        temperature: temperature,
+      }
+    });
+
+    for await (const chunk of stream) {
+      if (chunk.text) {
+        yield chunk.text;
+      }
+    }
+  } catch (error) {
+    console.error('[AI Stream Error]:', error);
+    if (error.message?.toLowerCase().includes('quota') || error.message?.toLowerCase().includes('rate limit')) {
+      throw new AIError(429, 'Too many requests. Wait a moment.');
+    }
+    throw new AIError(502, 'AI returned an unexpected response.');
+  }
+};
+
+module.exports = { generateText, streamText, AIError };
+

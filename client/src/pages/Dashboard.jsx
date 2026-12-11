@@ -14,7 +14,7 @@ export default function Dashboard() {
     <main>
       <Box sx={{ maxWidth: '1440px', mx: 'auto', px: { xs: 2, sm: 3, md: 4 }, py: { xs: 2.5, md: 4 } }}>
         <Greeting />
-        <AiPromptBox />
+        <AiPromptBox onSuccess={fetchDashboardData} />
         
         <Grid container spacing={3} sx={{ mb: { xs: 2.5, md: 4 } }}>
           <Grid item xs={12} md={7} lg={8}>
@@ -39,3 +39,4 @@ export default function Dashboard() {
     </main>
   );
 }
+

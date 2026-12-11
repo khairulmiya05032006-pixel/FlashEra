@@ -8,6 +8,7 @@ import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import VideocamIcon from '@mui/icons-material/Videocam';
 import FolderIcon from '@mui/icons-material/Folder';
 import SettingsIcon from '@mui/icons-material/Settings';
+import ChatIcon from '@mui/icons-material/Chat';
 import ElectricBoltIcon from '@mui/icons-material/ElectricBolt';
 
 const navItems = [
@@ -17,6 +18,7 @@ const navItems = [
   { name: 'Calendar', path: '/calendar', icon: CalendarMonthIcon },
   { name: 'Meetings', path: '/meetings', icon: VideocamIcon },
   { name: 'Documents', path: '/documents', icon: FolderIcon },
+  { name: 'AI Chat', path: '/chat', icon: ChatIcon },
 ];
 
 export default function Sidebar({ isOpen, setIsOpen }) {
@@ -109,3 +111,4 @@ export default function Sidebar({ isOpen, setIsOpen }) {
     </>
   );
 }
+

@@ -18,6 +18,7 @@ const CalendarPage = lazy(() => import('./pages/Calendar'));
 const Meetings = lazy(() => import('./pages/Meetings'));
 const MeetingRoom = lazy(() => import('./pages/MeetingRoom'));
 const Documents = lazy(() => import('./pages/Documents'));
+const ChatLayout = lazy(() => import('./components/chat/ChatLayout'));
 
 function SuspenseFallback() {
   return (
@@ -45,6 +46,8 @@ function App() {
               <Route path="/meetings" element={<Suspense fallback={<SuspenseFallback />}><Meetings /></Suspense>} />
               <Route path="/meetings/:roomCode" element={<Suspense fallback={<SuspenseFallback />}><MeetingRoom /></Suspense>} />
               <Route path="/documents" element={<Suspense fallback={<SuspenseFallback />}><Documents /></Suspense>} />
+              <Route path="/chat" element={<Suspense fallback={<SuspenseFallback />}><ChatLayout /></Suspense>} />
+              <Route path="/chat/:id" element={<Suspense fallback={<SuspenseFallback />}><ChatLayout /></Suspense>} />
               <Route path="/settings" element={<Suspense fallback={<SuspenseFallback />}><div>Settings</div></Suspense>} />
             </Route>
           </Route>
@@ -55,3 +58,4 @@ function App() {
 }
 
 export default App;
+

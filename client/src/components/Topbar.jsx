@@ -1,10 +1,36 @@
 ﻿import React, { useState, useEffect, useRef } from 'react';
-import { Menu as MenuIcon, Search, LogOut, User as UserIcon, X, CheckSquare, FileText, File as FileIcon, ChevronRight, Bell } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { io } from 'socket.io-client';
-import { Menu, MenuItem, Divider, Typography, Box } from '@mui/material';
+import { 
+  Menu as MenuMui, 
+  MenuItem, 
+  Divider, 
+  Typography, 
+  Box, 
+  IconButton, 
+  InputBase,
+  Dialog,
+  List,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  CircularProgress,
+  Badge,
+  Paper,
+  Button
+} from '@mui/material';
+import MenuIcon from '@mui/icons-material/Menu';
+import SearchIcon from '@mui/icons-material/Search';
+import NotificationsIcon from '@mui/icons-material/Notifications';
+import AccountCircleIcon from '@mui/icons-material/AccountCircle';
+import CloseIcon from '@mui/icons-material/Close';
+import LogoutIcon from '@mui/icons-material/Logout';
+import TaskAltIcon from '@mui/icons-material/TaskAlt';
+import DescriptionIcon from '@mui/icons-material/Description';
+import FolderIcon from '@mui/icons-material/Folder';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 
 export default function Topbar({ toggleSidebar }) {
   const { user, logout } = useAuth();
@@ -88,23 +114,10 @@ export default function Topbar({ toggleSidebar }) {
         e.preventDefault();
         setShowSearch(true);
       }
-      if (e.key === 'Escape') {
-        if (showSearch) setShowSearch(false);
-        if (showNotifications) setShowNotifications(false);
-      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showSearch, showNotifications]);
-
-  useEffect(() => {
-    if (showSearch && searchInputRef.current) {
-      searchInputRef.current.focus();
-    } else {
-      setQuery('');
-      setResults({ tasks: [], notes: [], documents: [] });
-    }
-  }, [showSearch]);
+  }, []);
 
   useEffect(() => {
     if (!query.trim()) {
@@ -147,64 +160,81 @@ export default function Topbar({ toggleSidebar }) {
 
   return (
     <>
-      <header className="h-16 border-b border-gray-800 bg-gray-900/50 backdrop-blur-md flex items-center justify-between px-4 sticky top-0 z-10">
+      <header className="h-16 border-b border-[#26313D] bg-[#16222F]/90 backdrop-blur-md flex items-center justify-between px-4 sticky top-0 z-10">
         <div className="flex items-center gap-4">
-          <button 
-            onClick={toggleSidebar}
-            aria-label="Toggle Sidebar"
-            aria-expanded={false}
-            className="p-2 -ml-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 md:hidden"
-          >
-            <MenuIcon className="w-6 h-6" aria-hidden="true" />
-          </button>
-          
-          <button 
-            onClick={() => setShowSearch(true)}
-            aria-label="Open Global Search"
-            className="flex items-center gap-2 px-3 py-1.5 text-sm text-gray-400 bg-gray-800/50 hover:bg-gray-800 border border-gray-700 rounded-md transition-colors w-48 md:w-64"
-          >
-            <Search className="w-4 h-4" aria-hidden="true" />
-            <span>Search...</span>
-            <span className="ml-auto text-xs border border-gray-600 px-1.5 rounded bg-gray-900 hidden md:inline-block">⌘K</span>
-          </button>
+          <IconButton onClick={toggleSidebar} sx={{ color: 'text.secondary', display: { md: 'none' } }}>
+            <MenuIcon />
+          </IconButton>
         </div>
 
-        <div className="flex items-center gap-2 md:gap-4">
-          {/* Notifications Dropdown */}
+        {/* Desktop Search Trigger */}
+        <Box sx={{ flex: 1, maxWidth: 600, display: { xs: 'none', md: 'flex' }, mx: 4 }}>
+          <Button
+            onClick={() => setShowSearch(true)}
+            startIcon={<SearchIcon />}
+            sx={{
+              width: '100%',
+              justifyContent: 'flex-start',
+              bgcolor: 'rgba(255,255,255,0.05)',
+              color: 'text.secondary',
+              textTransform: 'none',
+              px: 2,
+              py: 1,
+              borderRadius: 2,
+              border: '1px solid',
+              borderColor: 'divider',
+              '&:hover': { bgcolor: 'rgba(255,255,255,0.1)', borderColor: 'text.secondary' }
+            }}
+          >
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
+              <Typography variant="body2">Search workspace...</Typography>
+              <Box sx={{ display: 'flex', gap: 0.5 }}>
+                <Box sx={{ bgcolor: 'rgba(0,0,0,0.3)', px: 0.8, py: 0.3, borderRadius: 1, fontSize: 11, fontWeight: 'bold' }}>⌘</Box>
+                <Box sx={{ bgcolor: 'rgba(0,0,0,0.3)', px: 0.8, py: 0.3, borderRadius: 1, fontSize: 11, fontWeight: 'bold' }}>K</Box>
+              </Box>
+            </Box>
+          </Button>
+        </Box>
+
+        {/* Mobile Search Trigger */}
+        <IconButton onClick={() => setShowSearch(true)} sx={{ color: 'text.secondary', display: { md: 'none' } }}>
+          <SearchIcon />
+        </IconButton>
+
+        <div className="flex items-center gap-2">
+          {/* Notifications */}
           <div className="relative">
-            <button 
-              onClick={() => setShowNotifications(!showNotifications)}
-              className="p-2 rounded-full text-gray-400 hover:text-white hover:bg-gray-800 transition-colors relative"
-            >
-              <Bell className="w-5 h-5" />
-              {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-gray-900 animate-pulse"></span>
-              )}
-            </button>
+            <IconButton onClick={() => setShowNotifications(!showNotifications)} sx={{ color: 'text.secondary' }}>
+              <Badge badgeContent={unreadCount} color="error">
+                <NotificationsIcon />
+              </Badge>
+            </IconButton>
 
             {showNotifications && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setShowNotifications(false)}></div>
-                <div className="absolute right-0 mt-2 w-80 bg-gray-800 border border-gray-700 rounded-xl shadow-2xl z-50 overflow-hidden flex flex-col max-h-96">
-                  <div className="p-3 border-b border-gray-700 flex justify-between items-center bg-gray-900/50">
-                    <h3 className="font-bold text-white">Notifications</h3>
+                <div className="absolute right-0 mt-2 w-80 bg-[#1C2A3A] border border-[#26313D] rounded-xl shadow-2xl z-50 overflow-hidden">
+                  <div className="p-3 border-b border-[#26313D] flex items-center justify-between bg-[#16222F]">
+                    <h3 className="font-semibold text-white">Notifications</h3>
                     {unreadCount > 0 && (
-                      <button onClick={markAllAsRead} className="text-xs text-brand-accent hover:text-[#d6b01a]">
+                      <button onClick={markAllAsRead} className="text-xs text-[#F3CA20] hover:underline">
                         Mark all as read
                       </button>
                     )}
                   </div>
-                  <div className="flex-1 overflow-y-auto">
+                  <div className="max-h-96 overflow-y-auto">
                     {notifications.length === 0 ? (
-                      <div className="p-6 text-center text-gray-500 text-sm">No notifications</div>
+                      <div className="p-8 text-center text-gray-500 text-sm">
+                        No notifications right now
+                      </div>
                     ) : (
                       notifications.map(n => (
                         <div 
-                          key={n._id} 
+                          key={n._id}
                           onClick={() => handleNotificationClick(n)}
-                          className={`p-3 border-b border-gray-700/50 cursor-pointer hover:bg-gray-700 transition-colors flex gap-3 ${!n.read ? 'bg-gray-700/30' : ''}`}
+                          className={`p-3 border-b border-[#26313D] last:border-0 cursor-pointer hover:bg-white/5 flex gap-3 ${!n.read ? 'bg-[#1C2A3A]' : 'opacity-70'}`}
                         >
-                          <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${!n.read ? 'bg-brand-accent' : 'bg-transparent'}`}></div>
+                          <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${!n.read ? 'bg-[#F3CA20]' : 'bg-transparent'}`}></div>
                           <div className="min-w-0">
                             <p className={`text-sm font-medium ${!n.read ? 'text-white' : 'text-gray-300'}`}>{n.title}</p>
                             <p className="text-xs text-gray-400 mt-0.5 line-clamp-2">{n.message}</p>
@@ -219,155 +249,143 @@ export default function Topbar({ toggleSidebar }) {
             )}
           </div>
 
-          {/* User Dropdown MUI Menu */}
-          <div>
-            <button 
-              className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-gray-800 transition-colors"
-              onClick={handleMenuClick}
-              aria-controls={openMenu ? 'user-menu' : undefined}
-              aria-haspopup="true"
-              aria-expanded={openMenu ? 'true' : undefined}
-            >
-              <div className="w-8 h-8 rounded-full bg-brand-accent/20 border border-brand-accent/50 flex items-center justify-center text-brand-accent">
-                <UserIcon className="w-5 h-5" />
-              </div>
-              <span className="hidden md:block text-sm font-medium text-gray-200">
+          {/* User Dropdown */}
+          <IconButton onClick={handleMenuClick} sx={{ color: '#F3CA20', bgcolor: 'rgba(243, 202, 32, 0.1)', '&:hover': { bgcolor: 'rgba(243, 202, 32, 0.2)' } }}>
+            <AccountCircleIcon />
+          </IconButton>
+          
+          <MenuMui
+            id="user-menu"
+            anchorEl={anchorEl}
+            open={openMenu}
+            onClose={handleMenuClose}
+            transformOrigin={{ horizontal: 'right', vertical: 'top' }}
+            anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
+            sx={{ mt: 1 }}
+          >
+            <Box sx={{ px: 2, py: 1.5, minWidth: 200 }}>
+              <Typography variant="body2" sx={{ color: 'text.primary', fontWeight: 'bold' }}>
                 {user?.name}
-              </span>
-            </button>
-            <Menu
-              id="user-menu"
-              anchorEl={anchorEl}
-              open={openMenu}
-              onClose={handleMenuClose}
-              transformOrigin={{ horizontal: 'right', vertical: 'top' }}
-              anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
-              sx={{ mt: 1 }}
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                {user?.email}
+              </Typography>
+            </Box>
+            <Divider />
+            <MenuItem 
+              onClick={handleLogout} 
+              sx={{ color: 'error.main', gap: 1.5, py: 1.5, '&:hover': { bgcolor: 'rgba(239, 68, 68, 0.08)' } }}
             >
-              <Box sx={{ px: 2, py: 1.5, minWidth: 200 }}>
-                <Typography variant="body2" sx={{ color: 'text.primary', fontWeight: 'bold' }}>
-                  {user?.name}
-                </Typography>
-                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                  {user?.email}
-                </Typography>
-              </Box>
-              <Divider />
-              <MenuItem 
-                onClick={handleLogout} 
-                sx={{ 
-                  color: 'error.main', 
-                  gap: 1.5, 
-                  py: 1.5,
-                  '&:hover': { bgcolor: 'rgba(239, 68, 68, 0.08)' } 
-                }}
-              >
-                <LogOut className="w-4 h-4" />
-                Sign out
-              </MenuItem>
-            </Menu>
-          </div>
+              <LogoutIcon fontSize="small" />
+              Sign out
+            </MenuItem>
+          </MenuMui>
         </div>
       </header>
 
-      {/* Global Search Overlay */}
-      {showSearch && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-[10vh] px-4 sm:px-0">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowSearch(false)} />
-          
-          <div className="relative w-full max-w-2xl bg-gray-900 border border-gray-700 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh]">
-            <div className="flex items-center px-4 border-b border-gray-800 bg-gray-800/50">
-              <Search className="w-5 h-5 text-brand-accent" />
-              <input
-                ref={searchInputRef}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search tasks, notes, documents..."
-                className="w-full bg-transparent border-none text-white px-4 py-4 focus:outline-none placeholder-gray-500 text-lg"
-              />
-              {loading && <div className="animate-spin rounded-full h-5 w-5 border-t-2 border-brand-accent border-b-2 mr-2"></div>}
-              <button onClick={() => setShowSearch(false)} className="text-gray-400 hover:text-white p-2">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      {/* Global Search Dialog */}
+      <Dialog 
+        open={showSearch} 
+        onClose={() => setShowSearch(false)}
+        maxWidth="md"
+        fullWidth
+        PaperProps={{
+          sx: {
+            bgcolor: '#16222F',
+            backgroundImage: 'none',
+            borderRadius: 2,
+            border: '1px solid #26313D',
+            mt: '10vh',
+            alignSelf: 'flex-start'
+          }
+        }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center', px: 2, py: 1, borderBottom: '1px solid #26313D', bgcolor: 'rgba(0,0,0,0.2)' }}>
+          <SearchIcon sx={{ color: '#F3CA20', mr: 2 }} />
+          <InputBase
+            autoFocus
+            fullWidth
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search tasks, notes, documents..."
+            sx={{ color: 'text.primary', fontSize: '1.1rem', py: 1 }}
+          />
+          {loading && <CircularProgress size={20} sx={{ color: '#F3CA20', mx: 2 }} />}
+          <Box sx={{ display: 'flex', gap: 0.5, mr: 2 }}>
+            <Box sx={{ bgcolor: 'rgba(255,255,255,0.1)', px: 0.8, py: 0.3, borderRadius: 1, fontSize: 11, fontWeight: 'bold', color: 'text.secondary' }}>ESC</Box>
+          </Box>
+        </Box>
 
-            <div className="flex-1 overflow-y-auto p-2 bg-gray-900">
-              {!query.trim() && (
-                <div className="p-8 text-center text-gray-500">
-                  Type to start searching your workspace...
-                </div>
-              )}
+        <Box sx={{ p: 2, minHeight: 300, maxHeight: '60vh', overflowY: 'auto' }}>
+          {!query.trim() && (
+            <Box sx={{ p: 8, textAlign: 'center', color: 'text.secondary' }}>
+              <Typography>Type to start searching your workspace...</Typography>
+            </Box>
+          )}
 
-              {query.trim() && !loading && 
-               results.tasks.length === 0 && 
-               results.notes.length === 0 && 
-               results.documents.length === 0 && (
-                <div className="p-8 text-center text-gray-400">
-                  No results found for "{query}"
-                </div>
-              )}
+          {query.trim() && !loading && results.tasks.length === 0 && results.notes.length === 0 && results.documents.length === 0 && (
+            <Box sx={{ p: 8, textAlign: 'center', color: 'text.secondary' }}>
+              <Typography>No results found for "{query}"</Typography>
+            </Box>
+          )}
 
-              {results.tasks.length > 0 && (
-                <div className="mb-4">
-                  <div className="px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-gray-500 mb-1">Tasks</div>
-                  {results.tasks.map(task => (
-                    <button 
-                      key={task._id}
-                      onClick={() => closeAndNavigate('/tasks')}
-                      className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-gray-800 flex items-center gap-3 group transition-colors"
-                    >
-                      <CheckSquare className="w-5 h-5 text-brand-accent opacity-70 group-hover:opacity-100" />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-200 truncate">{task.title}</p>
-                        {task.description && <p className="text-xs text-gray-500 truncate">{task.description}</p>}
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-gray-600 group-hover:text-gray-400" />
-                    </button>
-                  ))}
-                </div>
-              )}
+          {results.tasks.length > 0 && (
+            <Box sx={{ mb: 3 }}>
+              <Typography variant="overline" sx={{ px: 2, color: 'text.secondary', fontWeight: 'bold' }}>Tasks</Typography>
+              <List disablePadding>
+                {results.tasks.map(task => (
+                  <ListItemButton key={task._id} onClick={() => closeAndNavigate('/tasks')} sx={{ borderRadius: 1, mb: 0.5 }}>
+                    <ListItemIcon><TaskAltIcon sx={{ color: '#F3CA20' }} /></ListItemIcon>
+                    <ListItemText 
+                      primary={task.title} 
+                      secondary={task.description}
+                      primaryTypographyProps={{ color: 'text.primary', noWrap: true }}
+                      secondaryTypographyProps={{ noWrap: true }}
+                    />
+                    <ChevronRightIcon sx={{ color: 'text.secondary' }} />
+                  </ListItemButton>
+                ))}
+              </List>
+            </Box>
+          )}
 
-              {results.notes.length > 0 && (
-                <div className="mb-4">
-                  <div className="px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-gray-500 mb-1">Notes</div>
-                  {results.notes.map(note => (
-                    <button 
-                      key={note._id}
-                      onClick={() => closeAndNavigate(`/notes/${note._id}`)}
-                      className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-gray-800 flex items-center gap-3 group transition-colors"
-                    >
-                      <FileText className="w-5 h-5 text-blue-400 opacity-70 group-hover:opacity-100" />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-200 truncate">{note.title || 'Untitled Note'}</p>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-gray-600 group-hover:text-gray-400" />
-                    </button>
-                  ))}
-                </div>
-              )}
+          {results.notes.length > 0 && (
+            <Box sx={{ mb: 3 }}>
+              <Typography variant="overline" sx={{ px: 2, color: 'text.secondary', fontWeight: 'bold' }}>Notes</Typography>
+              <List disablePadding>
+                {results.notes.map(note => (
+                  <ListItemButton key={note._id} onClick={() => closeAndNavigate(`/notes/${note._id}`)} sx={{ borderRadius: 1, mb: 0.5 }}>
+                    <ListItemIcon><DescriptionIcon sx={{ color: '#60A5FA' }} /></ListItemIcon>
+                    <ListItemText 
+                      primary={note.title || 'Untitled Note'} 
+                      primaryTypographyProps={{ color: 'text.primary', noWrap: true }}
+                    />
+                    <ChevronRightIcon sx={{ color: 'text.secondary' }} />
+                  </ListItemButton>
+                ))}
+              </List>
+            </Box>
+          )}
 
-              {results.documents.length > 0 && (
-                <div className="mb-2">
-                  <div className="px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-gray-500 mb-1">Documents</div>
-                  {results.documents.map(doc => (
-                    <button 
-                      key={doc._id}
-                      onClick={() => closeAndNavigate('/documents')}
-                      className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-gray-800 flex items-center gap-3 group transition-colors"
-                    >
-                      <FileIcon className="w-5 h-5 text-green-400 opacity-70 group-hover:opacity-100" />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-200 truncate">{doc.originalName}</p>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-gray-600 group-hover:text-gray-400" />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+          {results.documents.length > 0 && (
+            <Box sx={{ mb: 3 }}>
+              <Typography variant="overline" sx={{ px: 2, color: 'text.secondary', fontWeight: 'bold' }}>Documents</Typography>
+              <List disablePadding>
+                {results.documents.map(doc => (
+                  <ListItemButton key={doc._id} onClick={() => closeAndNavigate('/documents')} sx={{ borderRadius: 1, mb: 0.5 }}>
+                    <ListItemIcon><FolderIcon sx={{ color: '#4ADE80' }} /></ListItemIcon>
+                    <ListItemText 
+                      primary={doc.originalName} 
+                      primaryTypographyProps={{ color: 'text.primary', noWrap: true }}
+                    />
+                    <ChevronRightIcon sx={{ color: 'text.secondary' }} />
+                  </ListItemButton>
+                ))}
+              </List>
+            </Box>
+          )}
+        </Box>
+      </Dialog>
     </>
   );
 }

@@ -17,6 +17,7 @@ const requiredEnvVars = [
 
 const optionalEnvVars = [
   'STUN_URL',
+  'GEMINI_MODEL',
   'TURN_URL'
 ];
 

@@ -81,6 +81,9 @@ const uploadDocument = async (req, res) => {
       tags: req.body.tags ? JSON.parse(req.body.tags) : []
     });
 
+    const { createNotification } = require('./notificationController');
+    createNotification(req, req.user._id, 'Document uploaded', `"${document.title || document.originalName}" was uploaded.`, '/documents', 'document', 'normal').catch(() => {});
+
     res.status(201).json({ success: true, data: document });
   } catch (error) {
     console.error(`[Document UPLOAD Error]: ${error.message}`);

@@ -1,5 +1,5 @@
 ﻿export const getContrastText = (hexcolor) => {
-  if (!hexcolor) return '#16222F';
+  if (!hexcolor) return '#181920';
   // Remove hash
   hexcolor = hexcolor.replace('#', '');
   
@@ -16,5 +16,6 @@
   const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
   
   // Return dark text for light backgrounds, light text for dark backgrounds
-  return (yiq >= 128) ? '#16222F' : '#F7F8FA';
+  return (yiq >= 128) ? '#181920' : '#F7F8FA';
 };
+

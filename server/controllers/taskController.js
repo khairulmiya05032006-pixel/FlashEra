@@ -58,6 +58,9 @@ const createTask = async (req, res) => {
       dueDate
     });
 
+    const { createNotification } = require('./notificationController');
+    createNotification(req, req.user._id, 'Task created', `"${task.title}" was added to your tasks.`, '/tasks', 'task', 'normal').catch(() => {});
+
     res.status(201).json({ success: true, data: task });
   } catch (error) {
     console.error(`[Task CREATE Error]: ${error.message}`);
@@ -76,6 +79,11 @@ const updateTask = async (req, res) => {
     );
 
     if (!task) return res.status(404).json({ success: false, message: 'Task not found' });
+
+    if (status === 'completed') {
+      const { createNotification } = require('./notificationController');
+      createNotification(req, req.user._id, 'Task completed', `"${task.title}" was marked as completed.`, '/tasks', 'task', 'normal').catch(() => {});
+    }
 
     res.status(200).json({ success: true, data: task });
   } catch (error) {

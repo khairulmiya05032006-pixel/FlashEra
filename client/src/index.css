@@ -2,10 +2,410 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Custom Base Styles */
+/* Button base reset to prevent browser default 'buttonface' grey background */
+button {
+  background-color: transparent;
+  color: inherit;
+}
+
+/* =======================================================================
+   FlashEra Design System — Canonical Theme Tokens
+   ======================================================================= */
+
+/* ── DARK MODE (default) ────────────────────────────────────────────── */
+:root,
+[data-theme="dark"] {
+  /* Backgrounds */
+  --color-bg:                  #0D0D0D;
+  --color-sidebar:             #111217;
+  --color-surface:             #161616;
+  --color-surface-secondary:   #111217;
+  --color-surface-subtle:      #131316;
+  --color-surface-elevated:    #202020;
+  --color-surface-hover:       #1E2028;
+  --color-surface-active:      rgba(255,102,0,0.12);
+  --color-surface-selected:    rgba(255,102,0,0.12);
+
+  /* Typography */
+  --color-text-primary:        #F9F9F9;
+  --color-text-secondary:      #A7A7A7;
+  --color-text-muted:          #646464;
+
+  /* Borders */
+  --color-border:              #333333;
+  --color-border-strong:       #444444;
+
+  /* Brand */
+  --color-brand:               #E85002;
+  --color-brand-hover:         #D94700;
+  --color-brand-soft:          rgba(232, 80, 2, 0.15);
+
+  /* Focus */
+  --color-focus-ring:          rgba(232, 80, 2, 0.25);
+
+  /* Semantic */
+  --color-success:             #16803A;
+  --color-success-soft:        rgba(22, 128, 58, 0.15);
+  --color-error:               #C62828;
+  --color-error-soft:          rgba(198, 40, 40, 0.15);
+  --color-warning:             #A15C00;
+  --color-warning-soft:        rgba(161, 92, 0, 0.15);
+  --color-info:                #3567A8;
+  --color-info-soft:           rgba(53, 103, 168, 0.15);
+
+  /* Shadows */
+  --shadow-sm:   0 2px 8px rgba(0,0,0,0.35);
+  --shadow-card: 0 4px 14px rgba(0,0,0,0.40);
+  --shadow-lg:   0 8px 24px rgba(0,0,0,0.45);
+  --shadow-xl:   0 16px 40px rgba(0,0,0,0.50);
+
+  /* Input color-scheme */
+  --input-color-scheme: dark;
+
+  /* Legacy aliases */
+  --fe-bg:                     var(--color-bg);
+  --fe-surface:                var(--color-surface);
+  --fe-surface-2:              var(--color-surface-elevated);
+  --fe-surface-hover:          var(--color-surface-hover);
+  --fe-border:                 var(--color-border);
+  --fe-text:                   var(--color-text-primary);
+  --fe-muted:                  var(--color-text-muted);
+  --fe-accent:                 var(--color-brand);
+  --nav-sidebar-bg:            var(--color-sidebar);
+  --nav-sidebar-border:        var(--color-border);
+  --nav-sidebar-text:          var(--color-text-primary);
+  --nav-sidebar-text-muted:    var(--color-text-secondary);
+  --nav-sidebar-hover:         var(--color-surface-hover);
+  --nav-sidebar-active-bg:     var(--color-surface-active);
+  --nav-sidebar-active-text:   var(--color-brand);
+  --nav-accent:                var(--color-brand);
+  --nav-navbar-bg:             var(--color-surface);
+  --nav-page-bg:               var(--color-bg);
+  /* Global Horizontal Navbar & Floating Sidebar Tokens */
+  --nav-bg:                    #0A0A0C;
+  --nav-border:                #29292D;
+  --nav-text-primary:          #FFFFFF;
+  --nav-text-secondary:        #A4A3AC;
+  --nav-accent:                #FF3E00;
+
+  --sidebar-float-bg:          #141416;
+  --sidebar-float-border:      #333338;
+  --sidebar-float-hover:       #232326;
+  --sidebar-float-active-bg:   rgba(255, 62, 0, 0.12);
+  --sidebar-float-accent:      #FF3E00;
+  --sidebar-float-text:        #FFFFFF;
+  --sidebar-float-text-muted:  #73737C;
+
+}
+
+/* ── LIGHT MODE ─────────────────────────────────────────────────────── */
+[data-theme="light"] {
+  /* Backgrounds */
+  --color-bg:                  #F7F7F5;
+  --color-sidebar:             #FFFFFF;
+  --color-surface:             #FFFFFF;
+  --color-surface-secondary:   #F2F2EF;
+  --color-surface-subtle:      #FAFAF8;
+  --color-surface-elevated:    #FFFFFF;
+  --color-surface-hover:       #F0F0ED;
+  --color-surface-active:      #E9E9E5;
+  --color-surface-selected:    #FFF1E9;
+
+  /* Typography */
+  --color-text-primary:        #1D1D1B;
+  --color-text-secondary:      #62625E;
+  --color-text-muted:          #898985;
+
+  /* Borders */
+  --color-border:              #E3E3DF;
+  --color-border-strong:       #D2D2CD;
+
+  /* Brand */
+  --color-brand:               #E85002;
+  --color-brand-hover:         #D94700;
+  --color-brand-soft:          #FFF1E9;
+
+  /* Focus */
+  --color-focus-ring:          rgba(232, 80, 2, 0.16);
+
+  /* Semantic */
+  --color-success:             #16803A;
+  --color-success-soft:        #EAF7EE;
+  --color-error:               #C62828;
+  --color-error-soft:          #FDECEC;
+  --color-warning:             #A15C00;
+  --color-warning-soft:        #FFF4DD;
+  --color-info:                #3567A8;
+  --color-info-soft:           #EDF4FC;
+
+  /* Shadows — much lighter for light mode */
+  --shadow-sm:   0 2px 8px rgba(0,0,0,0.04);
+  --shadow-card: 0 4px 14px rgba(0,0,0,0.05);
+  --shadow-lg:   0 8px 24px rgba(0,0,0,0.08);
+  --shadow-xl:   0 16px 40px rgba(0,0,0,0.10);
+  /* Global Horizontal Navbar & Floating Sidebar Tokens */
+  --nav-bg:                    #FFFFFF;
+  --nav-border:                #E4E4E7;
+  --nav-text-primary:          #18181B;
+  --nav-text-secondary:        #71717A;
+  --nav-accent:                #FF3E00;
+
+  --sidebar-float-bg:          #FFFFFF;
+  --sidebar-float-border:      #E4E4E7;
+  --sidebar-float-hover:       #F4F4F5;
+  --sidebar-float-active-bg:   rgba(255, 62, 0, 0.10);
+  --sidebar-float-accent:      #FF3E00;
+  --sidebar-float-text:        #18181B;
+  --sidebar-float-text-muted:  #898985;
+
+
+  /* Input color-scheme */
+  --input-color-scheme: light;
+}
+
+/* =======================================================================
+   Base Resets
+   ======================================================================= */
 body {
   margin: 0;
   font-family: 'Inter', sans-serif;
-  background-color: #121212; /* Dark theme default */
-  color: #e0e0e0;
+  background-color: var(--color-bg);
+  color: var(--color-text-primary);
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+*, *::before, *::after {
+  border-color: var(--color-border);
+}
+
+a {
+  text-decoration: none !important;
+  color: inherit;
+}
+
+/* Smooth transitions for theme switching */
+.theme-transition * {
+  transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease !important;
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-surface-secondary);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-muted);
+}
+
+/* AI Chat Scrollbar — visible, sleek & branded */
+.fe-chat-messages {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
+.fe-chat-messages::-webkit-scrollbar {
+  width: 6px;
+}
+
+.fe-chat-messages::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 6px 0;
+}
+
+.fe-chat-messages::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong);
+  border-radius: 6px;
+  transition: background-color 0.2s ease;
+}
+
+.fe-chat-messages::-webkit-scrollbar-thumb:hover {
+  background: var(--color-brand);
+}
+
+/* Global input color-scheme */
+input, select, textarea {
+  color-scheme: var(--input-color-scheme);
+}
+
+/* =======================================================================
+   FlashEra AI Section — Thunder Background & Brand Animations
+   ======================================================================= */
+@keyframes feThunderFloat {
+  0% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-10px) scale(1.02); }
+  100% { transform: translateY(0px) scale(1); }
+}
+
+@keyframes feGlowPulse {
+  0% { opacity: 0.35; transform: scale(1); }
+  50% { opacity: 0.65; transform: scale(1.06); }
+  100% { opacity: 0.35; transform: scale(1); }
+}
+
+@keyframes feAuraRotate {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.04); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+.fe-ai-thunder-container {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.fe-ai-thunder-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background-image: url('/images/thunderBackground.svg');
+  background-size: 720px auto;
+  background-repeat: no-repeat;
+  background-position: center 42%;
+  opacity: 0.35;
+  mask-image: radial-gradient(ellipse 55% 55% at 50% 42%, black 20%, rgba(0,0,0,0.6) 45%, transparent 72%);
+  -webkit-mask-image: radial-gradient(ellipse 55% 55% at 50% 42%, black 20%, rgba(0,0,0,0.6) 45%, transparent 72%);
+  animation: feThunderFloat 10s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+[data-theme="light"] .fe-ai-thunder-bg {
+  opacity: 0.12;
+  mix-blend-mode: multiply;
+  mask-image: radial-gradient(ellipse 55% 55% at 50% 42%, black 15%, rgba(0,0,0,0.5) 40%, transparent 70%);
+  -webkit-mask-image: radial-gradient(ellipse 55% 55% at 50% 42%, black 15%, rgba(0,0,0,0.5) 40%, transparent 70%);
+}
+
+.fe-ai-ambient-orange {
+  position: absolute;
+  top: 18%;
+  left: 28%;
+  width: 480px;
+  height: 480px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(232, 80, 2, 0.22) 0%, transparent 65%);
+  animation: feGlowPulse 7s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+[data-theme="light"] .fe-ai-ambient-orange {
+  background: radial-gradient(circle, rgba(232, 80, 2, 0.10) 0%, transparent 65%);
+}
+
+.fe-ai-ambient-blue {
+  position: absolute;
+  bottom: 22%;
+  right: 24%;
+  width: 440px;
+  height: 440px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.18) 0%, transparent 65%);
+  animation: feGlowPulse 8s ease-in-out infinite alternate-reverse;
+  pointer-events: none;
+}
+
+[data-theme="light"] .fe-ai-ambient-blue {
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.08) 0%, transparent 65%);
+}
+
+
+/* =======================================================================
+   Floating Sidebar & Full-Width Navbar Mandatory Layout
+   ======================================================================= */
+.floating-sidebar {
+  position: fixed;
+  left: 24px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 220px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  z-index: 900;
+  background: var(--sidebar-float-bg);
+  border: 1px solid var(--sidebar-float-border);
+  border-radius: 16px;
+  padding: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  scrollbar-width: thin;
+  scrollbar-color: var(--sidebar-float-border) transparent;
+}
+
+.floating-sidebar::-webkit-scrollbar {
+  width: 4px;
+}
+.floating-sidebar::-webkit-scrollbar-thumb {
+  background: var(--sidebar-float-border);
+  border-radius: 4px;
+}
+
+.main-content {
+  padding-top: 100px;
+  padding-left: 275px;
+  padding-right: 36px;
+  max-width: 1800px;
+  margin: 0 auto;
+  min-height: 100vh;
+}
+
+@media (max-width: 1024px) {
+  .main-content {
+    padding-left: 110px;
+    padding-right: 24px;
+  }
+}
+
+@media (max-width: 768px) {
+  .main-content {
+    padding-top: 92px;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+/* =======================================================================
+   Landing Page — Scoped Bootstrap .border Overrides (Light / White Theme)
+   ======================================================================= */
+.flashera-landing {
+  --bs-border-color: #E6DFD3;
+  --bs-border-color-translucent: rgba(230, 223, 211, 0.9);
+}
+.flashera-landing footer {
+  --bs-border-color: rgba(255, 255, 255, 0.12);
+  --bs-border-color-translucent: rgba(255, 255, 255, 0.12);
+}
+.flashera-landing .border-2 {
+  border-style: solid !important;
+}
+.flashera-landing .border-\[\#303640\] {
+  border-color: #303640 !important;
+}
+.flashera-landing .border-\[\#262B35\] {
+  border-color: #262B35 !important;
+}
+.flashera-landing .border-\[\#EAE3D8\] {
+  border-color: #EAE3D8 !important;
+}
+.flashera-landing .border-\[\#E6DFD3\] {
+  border-color: #E6DFD3 !important;
+}
+.flashera-landing .border-\[\#F45B2A\],
+.flashera-landing .hover\:border-\[\#F45B2A\]:hover,
+.flashera-landing .hover\:border-\[\#F45B2A\]\/60:hover {
+  border-color: #F45B2A !important;
+}
+.flashera-landing .hover\:border-\[\#D9A434\]:hover {
+  border-color: #D9A434 !important;
+}
+.flashera-landing .hover\:border-\[\#4B5568\]:hover {
+  border-color: #4B5568 !important;
 }

@@ -1,8 +1,72 @@
+# Dependencies
 node_modules/
-.env
-.env.local
-server/uploads/
+**/node_modules/
+
+# Build outputs & Vite caches
+dist/
+dist-ssr/
 client/dist/
-coverage/
+build/
+.vite/
+**/.vite/
+
+# Environment variables & secrets
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+*.pem
+*.key
+
+# Uploaded user files, scratch workspace, & unused root public drop folder
+server/uploads/
+/scratch/
+/public/
+
+# Logs
+logs/
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Test & Playwright outputs
+coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+.playwright/
+**/.cache/
+
+# Temporary one-off patch, capture, and diagnostic scripts
+/apply_fixes.cjs
+/fix_*.cjs
+/patch_*.cjs
+/plan.cjs
+/update*.cjs
+client/capture_*.cjs
+client/test_measure.cjs
+server/diag*.js
+server/inject.cjs
+server/update_*.cjs
+
+# Local report documents & archives
+*.pdf
+*.docx
+*.zip
+
+# Editor & OS metadata
 .DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.sw?
+*.tmp
+*.bak

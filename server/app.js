@@ -1,4 +1,4 @@
-﻿const express = require('express');
+const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
 const session = require('express-session');
@@ -43,8 +43,8 @@ app.use(cors({
   credentials: true
 }));
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(mongoSanitize());
 
 // Custom request logger
@@ -62,7 +62,7 @@ app.use((req, res, next) => {
 // General Rate limiter
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 200, // Limit each IP to 200 general requests per window
+  max: 5000, // Increased limit for dev/tests
   standardHeaders: true,
   legacyHeaders: false,
   skip: (req, res) => env.NODE_ENV === 'test'
@@ -101,6 +101,7 @@ const aiRoutes = require('./routes/ai');
 const chatRoutes = require('./routes/chat');
 const searchRoutes = require('./routes/search');
 const notificationRoutes = require('./routes/notifications');
+const settingsRoutes = require('./routes/settings');
 
 // Healthcheck
 app.get('/api/health', (req, res) => {
@@ -121,6 +122,7 @@ app.use('/api/ai', aiRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/settings', settingsRoutes);
 
 // Production Static Serving
 if (env.NODE_ENV === 'production') {

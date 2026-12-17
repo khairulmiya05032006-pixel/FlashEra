@@ -37,7 +37,7 @@ const getEvent = async (req, res) => {
 
 const createEvent = async (req, res) => {
   try {
-    const { title, description, startDate, endDate, isAllDay, linkedMeetingId } = req.body;
+    const { title, description, startDate, endDate, isAllDay, linkedMeetingId, category, location, meetingLink } = req.body;
     
     const event = await CalendarEvent.create({
       userId: req.user._id,
@@ -46,8 +46,14 @@ const createEvent = async (req, res) => {
       startDate,
       endDate,
       isAllDay,
+      category,
+      location,
+      meetingLink,
       linkedMeetingId
     });
+
+    const { createNotification } = require('./notificationController');
+    createNotification(req, req.user._id, 'Upcoming event', `"${event.title}" was added to your calendar.`, '/calendar', 'calendar', 'normal').catch(() => {});
 
     res.status(201).json({ success: true, data: event });
   } catch (error) {
@@ -58,11 +64,11 @@ const createEvent = async (req, res) => {
 
 const updateEvent = async (req, res) => {
   try {
-    const { title, description, startDate, endDate, isAllDay, linkedMeetingId } = req.body;
+    const { title, description, startDate, endDate, isAllDay, linkedMeetingId, category, location, meetingLink } = req.body;
 
     const event = await CalendarEvent.findOneAndUpdate(
       { _id: req.params.id, userId: req.user._id },
-      { title, description, startDate, endDate, isAllDay, linkedMeetingId },
+      { title, description, startDate, endDate, isAllDay, category, location, meetingLink, linkedMeetingId },
       { new: true, runValidators: true }
     );
 

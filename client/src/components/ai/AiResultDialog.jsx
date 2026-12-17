@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { Dialog, DialogTitle, DialogContent, DialogActions, Button, IconButton, Tooltip, Typography, Box, Checkbox, FormControlLabel } from '@mui/material';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 
@@ -12,7 +12,7 @@ export function AiResultDialog({ open, onClose, onInsert, resultText, title = "A
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth sx={{ zIndex: 10001 }}>
       <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         {title}
         <Tooltip title={copied ? "Copied!" : "Copy to clipboard"}>
@@ -55,7 +55,7 @@ export function AiTasksDialog({ open, onClose, onAddTasks, tasks = [] }) {
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth sx={{ zIndex: 10001 }}>
       <DialogTitle>Extracted Tasks</DialogTitle>
       <DialogContent dividers>
         {tasks.length === 0 ? (

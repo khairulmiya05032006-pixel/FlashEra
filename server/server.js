@@ -71,12 +71,39 @@ io.on('connection', (socket) => {
 
   // Join meeting room
   socket.on('join-room', async (roomId, profile) => { // roomId is roomCode string
-    const meeting = await Meeting.findOne({ roomCode: roomId });
-    if (!meeting) {
-      socket.emit('meeting-error', 'Meeting not found');
+    if (!roomId) {
+      socket.emit('meeting-error', 'Room code is required');
       return;
     }
+
+    let meeting = await Meeting.findOne({ roomCode: roomId });
+    if (!meeting) {
+      try {
+        const CalendarEvent = require('./models/CalendarEvent');
+        const calEvent = await CalendarEvent.findOne({ meetingLink: { $regex: roomId } });
+        meeting = await Meeting.create({
+          userId: calEvent?.userId || socket.userId,
+          title: calEvent?.title || (profile?.name ? `${profile.name}'s Meeting` : 'Instant Meeting'),
+          description: calEvent?.description || '',
+          roomCode: roomId,
+          status: 'ACTIVE'
+        });
+      } catch (err) {
+        meeting = await Meeting.findOne({ roomCode: roomId });
+        if (!meeting) {
+          console.error('[Socket join-room Error]:', err.message);
+          socket.emit('meeting-error', 'Failed to join meeting room');
+          return;
+        }
+      }
+    }
     const meetingId = meeting._id;
+
+    // Clear any pending disconnect timer for this user
+    if (reconTimers.has(socket.userId)) {
+      clearTimeout(reconTimers.get(socket.userId));
+      reconTimers.delete(socket.userId);
+    }
 
     const room = io.sockets.adapter.rooms.get(roomId);
     const MAX_PARTICIPANTS = 6;
@@ -105,9 +132,10 @@ io.on('connection', (socket) => {
     socket.to(roomId).emit('participant-joined', socket.id, { userId: socket.userId, name: socket.userName, role });
 
     // Send existing participants to the newcomer
-    if (room) {
+    const currentRoom = io.sockets.adapter.rooms.get(roomId);
+    if (currentRoom) {
       const participants = [];
-      room.forEach((id) => {
+      currentRoom.forEach((id) => {
         if (id !== socket.id) {
           const s = io.sockets.sockets.get(id);
           participants.push({ id, userId: s ? s.userId : null, name: s ? s.userName : null });
@@ -143,7 +171,8 @@ io.on('connection', (socket) => {
     if (msg && typeof msg.text === 'string') {
       msg.text = sanitizeHtml(msg.text, { allowedTags: [], allowedAttributes: {} });
     }
-    io.in(roomId).emit('chat-message', socket.id, msg);
+    // Broadcast only to other participants (sender has optimistic local update)
+    socket.to(roomId).emit('chat-message', socket.id, msg);
   });
 
   // ----- Host‑only controls -----

@@ -12,13 +12,30 @@ const noteSchema = new mongoose.Schema({
     trim: true,
   },
   content: {
-    type: String, // Will contain sanitized HTML
+    type: String, // Sanitized HTML
     default: '',
+  },
+  colorType: {
+    type: String,
+    enum: ['PRESET', 'CUSTOM'],
+    default: 'PRESET',
   },
   color: {
     type: String,
-    default: 'default', // e.g. default, red, blue, green, yellow
-  }
+    default: 'MIDNIGHT_INDIGO', // Theme identifier or validated hex
+  },
+  isPinned: {
+    type: Boolean,
+    default: false,
+  },
+  isArchived: {
+    type: Boolean,
+    default: false,
+  },
+  tags: [{
+    type: String,
+    trim: true,
+  }],
 }, {
   timestamps: true,
 });
@@ -26,6 +43,7 @@ const noteSchema = new mongoose.Schema({
 // Text index for global search
 noteSchema.index({ title: 'text', content: 'text' });
 // Performance indexes
-noteSchema.index({ userId: 1, updatedAt: -1 });
+noteSchema.index({ userId: 1, isPinned: -1, updatedAt: -1 });
+noteSchema.index({ userId: 1, isArchived: 1 });
 
 module.exports = mongoose.model('Note', noteSchema);

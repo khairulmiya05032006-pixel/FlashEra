@@ -1,7 +1,5 @@
-﻿import React, { useState } from 'react';
-import { Paper, InputBase, IconButton, CircularProgress, Fade, Typography } from '@mui/material';
-import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
-import KeyboardReturnIcon from '@mui/icons-material/KeyboardReturn';
+import React, { useState } from 'react';
+import { Sparkles, CornerDownLeft, Loader2 } from 'lucide-react';
 import { useAi } from '../../hooks/useAi';
 import { AiTasksDialog } from '../ai/AiResultDialog';
 import api from '../../services/api';
@@ -45,59 +43,47 @@ export default function DashboardAiPromptBox({ onSuccess }) {
 
   return (
     <>
-      <Paper
-        component="form"
+      <form
         onSubmit={handleSubmit}
-        sx={{
-          p: '2px 4px',
-          display: 'flex',
-          alignItems: 'center',
-          width: '100%',
-          height: 56,
-          bgcolor: '#16222F',
-          border: '1px solid',
-          borderColor: ai.error ? 'error.main' : '#26313D',
-          borderRadius: '12px',
-          mb: ai.error ? 1 : 4,
-          transition: 'border-color 150ms ease-out',
-          '&:focus-within': {
-            borderColor: ai.error ? 'error.main' : '#F3CA20',
-          },
-        }}
-        elevation={0}
+        className={`flex items-center w-full h-[60px] bg-[var(--color-surface)] border rounded-[18px] mb-2 px-3 transition-all duration-300 shadow-[var(--shadow-card)] focus-within:shadow-[0_4px_32px_rgba(255,102,0,0.1)] ` + 
+          (ai.error ? 'border-[#EF4444] focus-within:border-[#EF4444]' : 'border-[var(--color-border)] focus-within:border-[var(--color-brand)]')}
       >
-        <IconButton sx={{ p: '10px', color: '#8B5CF6' }} aria-label="ai">
-          <AutoAwesomeIcon size={16} />
-        </IconButton>
-        <InputBase
-          sx={{ ml: 1, flex: 1, color: 'text.primary', typography: 'body2' }}
+        <div className="p-2.5 text-[#06B6D4] flex items-center justify-center shrink-0">
+          <Sparkles size={20} strokeWidth={2} />
+        </div>
+        
+        <input
+          className="flex-1 bg-transparent border-none outline-none text-[15px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] placeholder:opacity-70 px-2"
           placeholder="What would you like to focus on today? (e.g. Call John tomorrow)"
-          inputProps={{ 'aria-label': 'ai prompt' }}
           value={prompt}
           onChange={(e) => { setPrompt(e.target.value); ai.setError(null); }}
           disabled={ai.isLoading}
         />
+        
         {ai.isLoading ? (
-          <IconButton sx={{ p: '10px' }} disabled>
-            <CircularProgress size={18} sx={{ color: '#F3CA20' }} />
-          </IconButton>
+          <div className="p-2.5 flex items-center justify-center shrink-0 text-[var(--color-brand)]">
+            <Loader2 size={18} className="animate-spin" />
+          </div>
         ) : (
-          <IconButton 
+          <button 
             type="submit" 
-            sx={{ p: '10px', color: 'text.secondary' }} 
-            aria-label="submit"
             disabled={!prompt.trim()}
+            className={"p-2.5 flex items-center justify-center shrink-0 rounded-xl transition-all duration-200 outline-none " + 
+              (prompt.trim() ? "bg-[var(--color-brand)] text-white hover:bg-[var(--color-brand-hover)] cursor-pointer shadow-sm" : "bg-[var(--color-surface-secondary)] text-[var(--color-text-muted)] cursor-not-allowed")}
           >
-            <KeyboardReturnIcon size={18} />
-          </IconButton>
+            <CornerDownLeft size={18} />
+          </button>
         )}
-      </Paper>
+      </form>
 
-      <Fade in={Boolean(ai.error)}>
-        <Typography color="error" variant="caption" sx={{ ml: 2, mb: 3, display: 'block' }}>
+      {ai.error && (
+        <div className="text-[#EF4444] text-[13px] ml-4 mb-4 transition-opacity duration-300">
           {ai.error}
-        </Typography>
-      </Fade>
+        </div>
+      )}
+      
+      {!ai.error && <div className="mb-8"></div>}
+
       <AiTasksDialog
         open={aiTasksDialog.open}
         onClose={() => setAiTasksDialog({ ...aiTasksDialog, open: false })}
@@ -107,4 +93,6 @@ export default function DashboardAiPromptBox({ onSuccess }) {
     </>
   );
 }
+
+
 

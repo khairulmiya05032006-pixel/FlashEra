@@ -1,12 +1,34 @@
-﻿import React, { useState } from 'react';
-import { Box, Avatar, IconButton, Tooltip, CircularProgress } from '@mui/material';
-import ContentCopyIcon from '@mui/icons-material/ContentCopy';
-import ReplayIcon from '@mui/icons-material/Replay';
-import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
-import PersonIcon from '@mui/icons-material/Person';
+import React, { useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { Copy, ThumbsUp, ThumbsDown, Download, RefreshCw } from 'lucide-react';
 import MessageMarkdown from './MessageMarkdown';
+import FlashEraLogo from '../common/FlashEraLogo';
+
+function ActionBtn({ title, icon, onClick }) {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <button
+      title={title}
+      onClick={onClick}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        padding: 6, borderRadius: '50%',
+        background: hovered ? 'var(--color-brand-soft)' : 'var(--color-surface-secondary)',
+        border: hovered ? '1px solid var(--color-brand)' : '1px solid var(--color-border)',
+        color: hovered ? 'var(--color-brand)' : 'var(--color-text-secondary)',
+        cursor: 'pointer',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        transition: 'all 0.15s ease',
+      }}
+    >
+      {icon}
+    </button>
+  );
+}
 
 export default function MessageBubble({ message, onRegenerate, isLastAssistant }) {
+  const { user } = useAuth();
   const isUser = message.role === 'user';
   const [copied, setCopied] = useState(false);
 
@@ -17,90 +39,149 @@ export default function MessageBubble({ message, onRegenerate, isLastAssistant }
   };
 
   return (
-    <Box className={`flex gap-4 w-full group ${isUser ? 'flex-row-reverse' : 'flex-row'} items-start`}>
-      <Avatar sx={{ bgcolor: isUser ? 'primary.main' : 'secondary.main', width: 36, height: 36 }}>
-        {isUser ? <PersonIcon /> : <AutoAwesomeIcon />}
-      </Avatar>
-      
-      <Box className={`flex flex-col max-w-[80%] ${isUser ? 'items-end' : 'items-start'}`}>
-        <Box 
-          className={`px-5 py-3 rounded-2xl relative ${
-            isUser 
-              ? 'bg-blue-600 text-white rounded-tr-sm' 
-              : 'bg-gray-800 text-gray-100 rounded-tl-sm border border-gray-700'
-          }`}
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: isUser ? 'row-reverse' : 'row',
+        gap: 12,
+        marginBottom: 20,
+        width: '100%',
+      }}
+      className="group"
+    >
+      {/* Assistant Avatar: FlashEra Brand Logo */}
+      {!isUser && (
+        <div style={{ flexShrink: 0, marginTop: 2 }}>
+          <FlashEraLogo size={30} />
+        </div>
+      )}
+
+      <div style={{
+        display: 'flex', flexDirection: 'column',
+        gap: 6,
+        alignItems: isUser ? 'flex-end' : 'flex-start',
+        maxWidth: '80%',
+      }}>
+        {/* Bubble */}
+        <div
+          style={{
+            padding: '12px 18px',
+            borderRadius: isUser ? '20px 4px 20px 20px' : '4px 20px 20px 20px',
+            fontSize: 14, lineHeight: 1.65,
+            color: 'var(--color-text-primary)',
+            background: isUser
+              ? 'var(--color-brand-soft)'
+              : 'var(--color-surface-secondary)',
+            border: isUser
+              ? '1px solid rgba(232,80,2,0.18)'
+              : '1px solid var(--color-border)',
+            boxShadow: 'var(--shadow-sm)',
+            wordBreak: 'break-word',
+          }}
         >
+          {/* Attachments */}
           {message.attachments?.length > 0 && (
-            <Box className="flex flex-wrap gap-2 mb-3">
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
               {message.attachments.map((att, i) => (
-                <Box key={i} className="flex items-center gap-1 text-xs bg-black/40 px-2 py-1 rounded border border-white/10">
-                  <span className="opacity-70">{att.type}:</span> {att.title}
-                </Box>
+                <div key={i} style={{
+                  fontSize: 11, background: 'var(--color-surface)',
+                  padding: '3px 8px', borderRadius: 6,
+                  border: '1px solid var(--color-border)',
+                  color: 'var(--color-text-secondary)',
+                }}>
+                  <span style={{ opacity: 0.7 }}>{att.type}: </span>{att.title}
+                </div>
               ))}
-            </Box>
+            </div>
           )}
 
           {isUser ? (
-            <Box sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{message.content}</Box>
+            <span style={{ whiteSpace: 'pre-wrap' }}>{message.content}</span>
           ) : (
             <MessageMarkdown content={message.content} />
           )}
 
           {message.interrupted && (
-            <Box className="mt-2 text-xs text-red-400 border-t border-red-900/50 pt-2">
+            <div style={{ marginTop: 8, fontSize: 12, color: 'var(--color-error)', borderTop: '1px solid var(--color-border)', paddingTop: 8 }}>
               Response interrupted.
-            </Box>
+            </div>
           )}
-        </Box>
+        </div>
 
-        {/* Actions (visible on hover) */}
-        <Box className={`flex items-center gap-1 mt-1 opacity-0 group-hover:opacity-100 transition-opacity ${isUser ? 'flex-row-reverse' : ''}`}>
-          <Tooltip title={copied ? "Copied!" : "Copy"}>
-            <IconButton size="small" onClick={handleCopy} sx={{ color: 'text.secondary' }}>
-              <ContentCopyIcon sx={{ fontSize: 16 }} />
-            </IconButton>
-          </Tooltip>
-          
-          {!isUser && isLastAssistant && onRegenerate && (
-            <Tooltip title="Regenerate">
-              <IconButton size="small" onClick={onRegenerate} sx={{ color: 'text.secondary' }}>
-                <ReplayIcon sx={{ fontSize: 16 }} />
-              </IconButton>
-            </Tooltip>
+        {/* AI action buttons - visible on hover */}
+        {!isUser && (
+          <div
+            className="opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+            style={{ display: 'flex', gap: 4 }}
+          >
+            <ActionBtn title={copied ? 'Copied!' : 'Copy'} icon={<Copy size={13} />} onClick={handleCopy} />
+            <ActionBtn title="Helpful" icon={<ThumbsUp size={13} />} onClick={() => {}} />
+            <ActionBtn title="Not helpful" icon={<ThumbsDown size={13} />} onClick={() => {}} />
+            <ActionBtn title="Download" icon={<Download size={13} />} onClick={() => {}} />
+            {isLastAssistant && onRegenerate && (
+              <ActionBtn title="Regenerate" icon={<RefreshCw size={13} />} onClick={onRegenerate} />
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* User avatar */}
+      {isUser && (
+        <div style={{
+          width: 30, height: 30, borderRadius: '50%', flexShrink: 0,
+          background: 'var(--color-surface-secondary)',
+          border: '1px solid var(--color-border)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          marginTop: 2,
+          overflow: 'hidden'
+        }}>
+          {user?.avatar ? (
+            <img src={user.avatar} alt="You" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          ) : (
+            <span style={{ fontSize: 10, color: 'var(--color-text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>You</span>
           )}
-        </Box>
-      </Box>
-    </Box>
+        </div>
+      )}
+    </div>
   );
 }
 
-export function StreamingBubble({ text, isError, onRetry }) {
+export function StreamingBubble({ text, isError }) {
   return (
-    <Box className="flex gap-4 w-full flex-row items-start">
-      <Avatar sx={{ bgcolor: 'secondary.main', width: 36, height: 36 }}>
-        <AutoAwesomeIcon />
-      </Avatar>
-      
-      <Box className="flex flex-col max-w-[80%] items-start">
-        <Box className={`px-5 py-3 rounded-2xl rounded-tl-sm bg-gray-800 text-gray-100 border ${isError ? 'border-red-500' : 'border-gray-700'}`}>
-          <MessageMarkdown content={text || ''} />
-          {!text && !isError && (
-             <Box className="flex gap-1 py-1">
-               <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" />
-               <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }} />
-               <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: '0.4s' }} />
-             </Box>
-          )}
-          {isError && (
-             <Box className="mt-2 text-sm text-red-400">
-               {isError}
-               {onRetry && (
-                 <button onClick={onRetry} className="ml-2 underline text-white">Retry</button>
-               )}
-             </Box>
-          )}
-        </Box>
-      </Box>
-    </Box>
+    <div style={{ display: 'flex', flexDirection: 'row', gap: 12, marginBottom: 20, width: '100%' }}>
+      <div style={{
+        width: 30, height: 30, borderRadius: '50%', flexShrink: 0,
+        background: 'var(--color-bg)', border: '1.5px solid var(--color-brand)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        boxShadow: '0 0 10px var(--color-brand-soft)', marginTop: 2,
+      }}>
+        <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--color-brand)', animation: 'pulse 1s infinite' }} />
+      </div>
+
+      <div style={{
+        padding: '12px 18px', borderRadius: '4px 20px 20px 20px',
+        background: 'var(--color-surface-secondary)',
+        border: isError ? '1px solid var(--color-error)' : '1px solid var(--color-border)',
+        boxShadow: 'var(--shadow-sm)',
+        fontSize: 14, lineHeight: 1.65, color: 'var(--color-text-primary)',
+        maxWidth: '80%', wordBreak: 'break-word',
+      }}>
+        {text ? <MessageMarkdown content={text} /> : (
+          !isError && (
+            <div style={{ display: 'flex', gap: 5, padding: '4px 0' }}>
+              {[0, 200, 400].map((d, i) => (
+                <div key={i} style={{
+                  width: 7, height: 7, borderRadius: '50%',
+                  background: 'var(--color-brand)',
+                  opacity: 0.7,
+                  animation: `bounce 0.9s ${d}ms ease-in-out infinite`,
+                }} />
+              ))}
+            </div>
+          )
+        )}
+        {isError && <div style={{ color: 'var(--color-error)', fontSize: 13 }}>{isError}</div>}
+      </div>
+    </div>
   );
 }

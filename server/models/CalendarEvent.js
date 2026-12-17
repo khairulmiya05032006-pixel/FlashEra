@@ -28,6 +28,18 @@ const calendarEventSchema = new mongoose.Schema({
     type: Boolean,
     default: false,
   },
+  category: {
+    type: String,
+    default: 'Work',
+  },
+  location: {
+    type: String,
+    default: '',
+  },
+  meetingLink: {
+    type: String,
+    default: '',
+  },
   linkedMeetingId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Meeting',

@@ -1,24 +1,40 @@
 import React, { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 
-export default function Layout() {
+export default function Layout({ children }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const location = useLocation();
+  const isChat = location.pathname.startsWith('/chat');
 
   return (
-    <div className="flex h-screen bg-[#121212] text-gray-100 overflow-hidden">
-      <Sidebar isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
-      
-      <div className="flex-1 flex flex-col min-w-0">
-        <Topbar toggleSidebar={() => setIsSidebarOpen(true)} />
-        
-        <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
-          <div className="mx-auto max-w-7xl">
-            <Outlet />
-          </div>
-        </main>
-      </div>
+    <div 
+      className={`min-h-screen relative ${isChat ? 'h-screen overflow-hidden' : ''}`}
+      style={{
+        background: 'var(--color-bg)',
+        color: 'var(--color-text-primary)',
+        transition: 'background-color 200ms ease'
+      }}
+    >
+      {/* 1. Full-width fixed horizontal navbar */}
+      <Topbar toggleSidebar={() => setIsSidebarOpen(true)} />
+
+      {/* 2. Vertically centered floating sidebar */}
+      <Sidebar 
+        isOpen={isSidebarOpen} 
+        setIsOpen={setIsSidebarOpen}
+      />
+
+      {/* 3. Main content positioning with breathing room */}
+      <main 
+        className="main-content"
+        style={isChat ? { height: '100vh', paddingBottom: 20, overflow: 'hidden' } : undefined}
+      >
+        <div className={`w-full ${isChat ? 'h-[calc(100vh-120px)] max-h-[calc(100vh-120px)]' : 'pb-12'}`}>
+          {children || <Outlet />}
+        </div>
+      </main>
     </div>
   );
 }

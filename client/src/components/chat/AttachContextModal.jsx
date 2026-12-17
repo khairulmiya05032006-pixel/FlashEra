@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Dialog, DialogTitle, DialogContent, Box, Typography, Tabs, Tab, List, ListItem, ListItemButton, ListItemText, CircularProgress, IconButton } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import api from '../../services/api';
@@ -55,20 +55,20 @@ export default function AttachContextModal({ open, onClose, onAttach }) {
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" PaperProps={{ sx: { bgcolor: '#1e1e1e', color: 'white' } }}>
-      <DialogTitle sx={{ borderBottom: '1px solid #333', m: 0, p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" PaperProps={{ sx: { bgcolor: 'var(--color-surface-elevated)', color: 'var(--color-text-primary)' } }}>
+      <DialogTitle sx={{ borderBottom: '1px solid var(--color-border)', m: 0, p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         Attach Context
-        <IconButton onClick={onClose} sx={{ color: 'gray' }} size="small">
+        <IconButton onClick={onClose} sx={{ color: 'var(--color-text-secondary)', '&:hover': { color: 'var(--color-text-primary)' } }} size="small">
           <CloseIcon />
         </IconButton>
       </DialogTitle>
       <DialogContent sx={{ p: 0 }}>
-        <Box sx={{ borderBottom: 1, borderColor: '#333' }}>
+        <Box sx={{ borderBottom: 1, borderColor: 'var(--color-border)' }}>
           <Tabs value={tab} onChange={(e, v) => setTab(v)} textColor="primary" indicatorColor="primary">
-            <Tab label="Notes" sx={{ color: 'white' }} />
-            <Tab label="Tasks" sx={{ color: 'white' }} />
-            <Tab label="Meetings" sx={{ color: 'white' }} />
-            <Tab label="Docs" sx={{ color: 'white' }} />
+            <Tab label="Notes" sx={{ color: 'var(--color-text-secondary)', '&.Mui-selected': { color: 'var(--color-brand)' } }} />
+            <Tab label="Tasks" sx={{ color: 'var(--color-text-secondary)', '&.Mui-selected': { color: 'var(--color-brand)' } }} />
+            <Tab label="Meetings" sx={{ color: 'var(--color-text-secondary)', '&.Mui-selected': { color: 'var(--color-brand)' } }} />
+            <Tab label="Docs" sx={{ color: 'var(--color-text-secondary)', '&.Mui-selected': { color: 'var(--color-brand)' } }} />
           </Tabs>
         </Box>
 
@@ -83,7 +83,7 @@ export default function AttachContextModal({ open, onClose, onAttach }) {
                 <ListItem key={item.id} disablePadding sx={{ mb: 1 }}>
                   <ListItemButton 
                     onClick={() => handleSelect(item)}
-                    sx={{ bgcolor: 'rgba(255,255,255,0.05)', borderRadius: 1, '&:hover': { bgcolor: 'rgba(59,130,246,0.2)' } }}
+                    sx={{ bgcolor: 'var(--color-surface-secondary)', borderRadius: 1, '&:hover': { bgcolor: 'rgba(59,130,246,0.2)' } }}
                   >
                     <ListItemText 
                       primary={item.title} 
@@ -104,3 +104,5 @@ export default function AttachContextModal({ open, onClose, onAttach }) {
     </Dialog>
   );
 }
+
+

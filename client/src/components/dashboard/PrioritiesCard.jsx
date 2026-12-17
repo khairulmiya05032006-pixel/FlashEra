@@ -1,159 +1,185 @@
-﻿import React from 'react';
-import { Paper, Typography, Checkbox, Chip, Box, Divider, Button } from '@mui/material';
+import React from 'react';
 import { Link } from 'react-router-dom';
-import CheckIcon from '@mui/icons-material/Check';
+import { Check, CheckCircle2, CheckCheck, Trash2 } from 'lucide-react';
 import api from '../../services/api';
 
-const priorityColors = {
-  HIGH: { bg: '#3a1d1d', text: '#EF4444' },
-  MEDIUM: { bg: '#3a2d0f', text: '#F59E0B' },
-  LOW: { bg: '#14251c', text: '#22C55E' }
+const PRIORITY_STYLE = {
+  HIGH:   { bg: 'var(--color-brand-soft)',   color: 'var(--color-brand)',  dot: 'var(--color-brand)'  },
+  MEDIUM: { bg: 'rgba(245,158,11,0.10)', color: '#F59E0B',  dot: '#F59E0B'  },
+  LOW:    { bg: 'rgba(100,100,100,0.12)', color: 'var(--color-text-secondary)', dot: 'var(--color-text-muted)'  },
 };
 
-export default function PrioritiesCard({ tasks, onTaskComplete }) {
-  // Sort tasks: overdue first, then dueDate, then priority, then created.
-  const sortedTasks = [...tasks].sort((a, b) => {
-    // Overdue logic (if dueDate exists and is past)
+export default function PrioritiesCard({ tasks, onTaskComplete, onMarkAllDone, onDeleteAll }) {
+  const sorted = [...tasks].sort((a, b) => {
     const now = new Date();
-    const aDue = a.dueDate ? new Date(a.dueDate) : null;
-    const bDue = b.dueDate ? new Date(b.dueDate) : null;
-    
-    const aOverdue = aDue && aDue < now;
-    const bOverdue = bDue && bDue < now;
-    
-    if (aOverdue && !bOverdue) return -1;
-    if (!aOverdue && bOverdue) return 1;
-    
-    // Sort by due date
-    if (aDue && bDue) return aDue - bDue;
-    if (aDue && !bDue) return -1;
-    if (!aDue && bDue) return 1;
-    
+    const aD = a.dueDate ? new Date(a.dueDate) : null;
+    const bD = b.dueDate ? new Date(b.dueDate) : null;
+    if (aD && aD < now && !(bD && bD < now)) return -1;
+    if (!(aD && aD < now) && bD && bD < now) return 1;
+    if (aD && bD) return aD - bD;
+    if (aD) return -1; if (bD) return 1;
     return new Date(b.createdAt) - new Date(a.createdAt);
   });
 
-  const displayTasks = sortedTasks.slice(0, 5);
-  const overflow = sortedTasks.length - 5;
+  const display  = sorted.slice(0, 6);
+  const overflow = sorted.length - 6;
 
-  const handleComplete = async (taskId) => {
-    try {
-      await api.put(`/tasks/${taskId}`, { status: 'DONE' });
-      onTaskComplete(taskId);
-    } catch (e) {
-      console.error(e);
-    }
+  const handleComplete = async (id) => {
+    try { await api.put(`/tasks/${id}`, { status: 'DONE' }); onTaskComplete(id); }
+    catch (e) { console.error(e); }
   };
 
   return (
-    <Paper
-      variant="outlined"
-      sx={{
-        bgcolor: '#16222F',
-        borderColor: '#26313D',
-        borderRadius: '16px',
-        p: 3,
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column'
-      }}
-    >
-      <Typography variant="h6" sx={{ fontSize: '18px', fontWeight: 600, color: 'text.primary' }}>
-        Today's Priorities
-      </Typography>
-      <Divider sx={{ borderColor: '#26313D', my: 2 }} />
-      
-      {sortedTasks.length === 0 ? (
-        <Box display="flex" flexDirection="column" alignItems="center" justifyContent="center" py={6} flex={1}>
-          <CheckIcon sx={{ fontSize: 32, color: '#667085' }} />
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 2, mb: 3 }}>
-            No tasks for today. Nice work.
-          </Typography>
-          <Button component={Link} to="/tasks" variant="contained" color="primary">
-            New Task
-          </Button>
-        </Box>
-      ) : (
-        <Box display="flex" flexDirection="column" flex={1}>
-          {displayTasks.map(task => {
-            const due = task.dueDate ? new Date(task.dueDate) : null;
-            const isOverdue = due && due < new Date();
-            const priority = task.priority || 'MEDIUM'; 
-            const pColors = priorityColors[priority] || priorityColors.MEDIUM;
+    <div style={{
+      display: 'flex', flexDirection: 'column',
+      background: 'var(--color-surface)', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-card)',
+      borderRadius: 18, padding: '24px 26px',
+      height: '100%', minHeight: 360,
+    }}>
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
+        <div>
+          <h2 style={{ fontSize: 15, fontWeight: 600, color: 'var(--color-text-primary)', margin: 0 }}>Today's Priorities</h2>
+          {tasks.length > 0 && (
+            <p style={{ fontSize: 12, color: 'var(--color-text-muted)', margin: '3px 0 0' }}>
+              {tasks.length} task{tasks.length !== 1 ? 's' : ''} remaining
+            </p>
+          )}
+        </div>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button
+            onClick={onMarkAllDone} title="Mark all done"
+            style={{
+              padding: '6px', borderRadius: 8, border: '1px solid var(--color-border)',
+              background: 'transparent', color: 'var(--color-text-muted)', cursor: 'pointer',
+              display: 'flex', alignItems: 'center', transition: 'all 0.15s',
+            }}
+            onMouseEnter={e => { e.currentTarget.style.color='#22C55E'; e.currentTarget.style.borderColor='rgba(34,197,94,0.3)'; e.currentTarget.style.background='rgba(34,197,94,0.08)'; }}
+            onMouseLeave={e => { e.currentTarget.style.color='var(--color-text-muted)'; e.currentTarget.style.borderColor='var(--color-border)'; e.currentTarget.style.background='transparent'; }}
+          >
+            <CheckCheck size={15} />
+          </button>
+          <button
+            onClick={onDeleteAll} title="Delete all"
+            style={{
+              padding: '6px', borderRadius: 8, border: '1px solid var(--color-border)',
+              background: 'transparent', color: 'var(--color-text-muted)', cursor: 'pointer',
+              display: 'flex', alignItems: 'center', transition: 'all 0.15s',
+            }}
+            onMouseEnter={e => { e.currentTarget.style.color='#EF4444'; e.currentTarget.style.borderColor='rgba(239,68,68,0.3)'; e.currentTarget.style.background='rgba(239,68,68,0.08)'; }}
+            onMouseLeave={e => { e.currentTarget.style.color='var(--color-text-muted)'; e.currentTarget.style.borderColor='var(--color-border)'; e.currentTarget.style.background='transparent'; }}
+          >
+            <Trash2 size={15} />
+          </button>
+        </div>
+      </div>
 
-            return (
-              <Box 
-                key={task._id} 
-                sx={{ 
-                  display: 'flex', 
-                  alignItems: 'flex-start', 
-                  minHeight: 64,
-                  p: 1,
-                  borderRadius: 1,
-                  transition: 'background 150ms ease-out',
-                  '&:hover': { bgcolor: '#1C2A3A' }
+      {/* Divider */}
+      <div style={{ height: 1, background: 'var(--color-border)', marginBottom: 16 }} />
+
+      {/* Empty state */}
+      {sorted.length === 0 ? (
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px 0', gap: 14 }}>
+          <div style={{
+            width: 52, height: 52, borderRadius: '50%',
+            background: 'var(--color-bg)', border: '1px solid var(--color-border)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            color: 'var(--color-text-muted)',
+          }}>
+            <CheckCircle2 size={24} strokeWidth={1.5} />
+          </div>
+          <p style={{ fontSize: 13, color: 'var(--color-text-muted)', textAlign: 'center', margin: 0 }}>
+            All clear — no open tasks.
+          </p>
+          <Link to="/tasks" style={{
+            padding: '8px 18px', borderRadius: 8,
+            background: 'var(--color-brand)', color: '#FFFFFF',
+            fontWeight: 600, fontSize: 13, textDecoration: 'none',
+            transition: 'background 0.15s',
+          }}>
+            + New Task
+          </Link>
+        </div>
+      ) : (
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {display.map(task => {
+              const due = task.dueDate ? new Date(task.dueDate) : null;
+              const overdue = due && due < new Date();
+              const ps = PRIORITY_STYLE[task.priority] || PRIORITY_STYLE.MEDIUM;
+
+              return (
+                <div key={task._id} style={{
+                  display: 'flex', alignItems: 'center', gap: 12,
+                  padding: '10px 10px', borderRadius: 10,
+                  border: '1px solid transparent',
+                  transition: 'all 0.15s',
+                  cursor: 'default',
                 }}
-              >
-                <Checkbox 
-                  size="small" 
-                  color="primary"
-                  onChange={() => handleComplete(task._id)}
-                  sx={{ mt: -0.5 }}
-                />
-                <Box sx={{ flex: 1, ml: 1 }}>
-                  <Typography variant="body1" sx={{ fontWeight: 500, color: 'text.primary', fontSize: '15px' }}>
-                    {task.title}
-                  </Typography>
-                  {due && (
-                    <Typography 
-                      variant="body2" 
-                      sx={{ 
-                        color: isOverdue ? '#EF4444' : 'text.secondary', 
-                        mt: 0.5, 
-                        fontSize: '14px' 
-                      }}
-                    >
-                      {isOverdue ? 'Overdue • ' : 'Due '}{due.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </Typography>
-                  )}
-                </Box>
-                <Chip 
-                  label={priority} 
-                  size="small"
-                  aria-label={`${priority} priority`}
-                  sx={{ 
-                    bgcolor: pColors.bg, 
-                    color: pColors.text,
-                    fontWeight: 600,
-                    fontSize: '11px',
-                    height: 24,
-                    ml: 2
-                  }} 
-                />
-              </Box>
-            );
-          })}
-          
-          <Box sx={{ mt: 'auto', pt: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            {overflow > 0 && (
-              <Typography 
-                component={Link} 
-                to="/tasks"
-                variant="body2" 
-                sx={{ color: 'text.secondary', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}
-              >
-                + {overflow} more {overflow === 1 ? 'task' : 'tasks'}
-              </Typography>
-            )}
-            <Button 
-              component={Link}
-              to="/tasks"
-              sx={{ color: 'primary.main', textTransform: 'none', fontWeight: 500, ml: 'auto' }}
-            >
-              View all
-            </Button>
-          </Box>
-        </Box>
+                  onMouseEnter={e => { e.currentTarget.style.background='var(--color-surface-hover)'; e.currentTarget.style.borderColor='var(--color-border)'; }}
+                  onMouseLeave={e => { e.currentTarget.style.background='transparent'; e.currentTarget.style.borderColor='transparent'; }}
+                >
+                  {/* Checkbox */}
+                  <button
+                    onClick={() => handleComplete(task._id)}
+                    style={{
+                      width: 18, height: 18, borderRadius: 5, flexShrink: 0,
+                      border: '1.5px solid var(--color-text-muted)', background: 'transparent',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      cursor: 'pointer', transition: 'all 0.15s',
+                    }}
+                    onMouseEnter={e => { e.currentTarget.style.borderColor='var(--color-brand)'; e.currentTarget.style.background='var(--color-brand-soft)'; }}
+                    onMouseLeave={e => { e.currentTarget.style.borderColor='var(--color-text-muted)'; e.currentTarget.style.background='transparent'; }}
+                  >
+                    <Check size={10} style={{ color: 'var(--color-brand)', opacity: 0 }}
+                      onMouseEnter={e => e.currentTarget.style.opacity='1'}
+                      onMouseLeave={e => e.currentTarget.style.opacity='0'}
+                    />
+                  </button>
+
+                  {/* Priority dot */}
+                  <div style={{ width: 6, height: 6, borderRadius: '50%', background: ps.dot, flexShrink: 0 }} />
+
+                  {/* Title + due */}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {task.title}
+                    </div>
+                    {due && (
+                      <div style={{ fontSize: 11, marginTop: 1, color: overdue ? '#EF4444' : 'var(--color-text-muted)' }}>
+                        {overdue ? '⚠ Overdue · ' : ''}{due.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Badge */}
+                  <div style={{
+                    flexShrink: 0, fontSize: 10, fontWeight: 700, letterSpacing: '0.04em',
+                    padding: '2px 7px', borderRadius: 5,
+                    background: ps.bg, color: ps.color,
+                  }}>
+                    {task.priority}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Footer */}
+          <div style={{ marginTop: 'auto', paddingTop: 14, borderTop: '1px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>
+              {overflow > 0 ? `+${overflow} more` : ''}
+            </span>
+            <Link to="/tasks" style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-brand)', textDecoration: 'none' }}>
+              View all →
+            </Link>
+          </div>
+        </div>
       )}
-    </Paper>
+    </div>
   );
 }
+
+
+
+

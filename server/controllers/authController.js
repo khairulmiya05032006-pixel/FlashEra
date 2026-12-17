@@ -25,13 +25,14 @@ const register = async (req, res) => {
     // Set session
     req.session.userId = user._id;
 
+    const safeUser = user.toObject();
+    delete safeUser.password;
+    delete safeUser.passwordHash;
+    safeUser.id = user._id;
+
     res.status(201).json({
       success: true,
-      data: {
-        id: user._id,
-        name: user.name,
-        email: user.email
-      }
+      data: safeUser
     });
   } catch (error) {
     console.error(`[Auth Register Error]: ${error.message}`);
@@ -63,13 +64,14 @@ const login = async (req, res) => {
     // Set session
     req.session.userId = user._id;
 
+    const safeUser = user.toObject();
+    delete safeUser.password;
+    delete safeUser.passwordHash;
+    safeUser.id = user._id;
+
     res.status(200).json({
       success: true,
-      data: {
-        id: user._id,
-        name: user.name,
-        email: user.email
-      }
+      data: safeUser
     });
   } catch (error) {
     console.error(`[Auth Login Error]: ${error.message}`);
@@ -91,12 +93,13 @@ const logout = (req, res) => {
 
 const getMe = async (req, res) => {
   try {
-    const user = await User.findById(req.user._id).select('-password');
+    const user = await User.findById(req.user._id).select('-password -passwordHash');
     if (!user) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
-    
-    res.status(200).json({ success: true, data: user });
+    const safeUser = user.toObject();
+    safeUser.id = user._id;
+    res.status(200).json({ success: true, data: safeUser });
   } catch (error) {
     console.error(`[Auth GetMe Error]: ${error.message}`);
     res.status(500).json({ success: false, message: 'Internal server error' });

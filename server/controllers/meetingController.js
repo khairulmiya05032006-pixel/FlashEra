@@ -2,20 +2,6 @@ const Meeting = require('../models/Meeting');
 const MeetingMember = require('../models/MeetingMember');
 const crypto = require('crypto');
 const env = require('../config/environment');
-
-const Meeting = require('../models/Meeting');
-const MeetingMember = require('../models/MeetingMember');
-const crypto = require('crypto');
-const env = require('../config/environment');
-
-const Meeting = require('../models/Meeting');
-const MeetingMember = require('../models/MeetingMember');
-const crypto = require('crypto');
-const env = require('../config/environment');
-const Meeting = require('../models/Meeting');
-const MeetingMember = require('../models/MeetingMember');
-const crypto = require('crypto');
-
 // Get list of meetings with meetingCode alias
 const getMeetings = async (req, res) => {
   try {
@@ -23,8 +9,15 @@ const getMeetings = async (req, res) => {
     const limit = parseInt(req.query.limit, 10) || 20;
     const skip = (page - 1) * limit;
 
-    const query = { userId: req.user._id };
-    if (req.query.search) {
+    const memberMeetings = await MeetingMember.find({ userId: req.user._id }).distinct('meetingId');
+    const query = {
+      $or: [
+        { userId: req.user._id },
+        { _id: { $in: memberMeetings } }
+      ]
+    };
+
+    if (req.query.search && req.query.search.trim()) {
       query.$text = { $search: req.query.search };
     }
 
@@ -32,6 +25,7 @@ const getMeetings = async (req, res) => {
       .sort({ scheduledAt: -1, createdAt: -1 })
       .skip(skip)
       .limit(limit);
+
     const total = await Meeting.countDocuments(query);
 
     res.status(200).json({
@@ -53,6 +47,7 @@ const getMeeting = async (req, res) => {
   try {
     const meeting = await Meeting.findOne({ _id: req.params.id, userId: req.user._id });
     if (!meeting) return res.status(404).json({ success: false, message: 'Meeting not found' });
+
     const { roomCode, ...rest } = meeting.toObject ? meeting.toObject() : meeting;
     res.status(200).json({ success: true, data: { meetingCode: roomCode, ...rest } });
   } catch (error) {
@@ -65,7 +60,9 @@ const getMeeting = async (req, res) => {
 const createMeeting = async (req, res) => {
   try {
     const { title, description, scheduledAt } = req.body;
+
     const roomCode = crypto.randomBytes(4).toString('hex');
+
     const meeting = await Meeting.create({
       userId: req.user._id,
       title,
@@ -74,16 +71,21 @@ const createMeeting = async (req, res) => {
       roomCode,
       status: 'SCHEDULED'
     });
+
     const { createNotification } = require('./notificationController');
     await createNotification(
       req,
       req.user._id,
       'Meeting Scheduled',
-      `You scheduled "${title}".`,
-      `/meetings`
+      `/meetings`,
+      'meeting',
+      'normal'
     );
+
     // Create MeetingMember record for host
+    const MeetingMember = require('../models/MeetingMember');
     await MeetingMember.create({ meetingId: meeting._id, userId: req.user._id, role: 'HOST' });
+
     const { roomCode: rc, ...rest } = meeting.toObject ? meeting.toObject() : meeting;
     res.status(201).json({ success: true, data: { meetingCode: rc, ...rest } });
   } catch (error) {
@@ -96,12 +98,15 @@ const createMeeting = async (req, res) => {
 const updateMeeting = async (req, res) => {
   try {
     const { title, description, scheduledAt, status } = req.body;
+
     const meeting = await Meeting.findOneAndUpdate(
       { _id: req.params.id, userId: req.user._id },
       { title, description, scheduledAt, status },
       { new: true, runValidators: true }
     );
+
     if (!meeting) return res.status(404).json({ success: false, message: 'Meeting not found' });
+
     res.status(200).json({ success: true, data: meeting });
   } catch (error) {
     console.error(`[Meeting UPDATE Error]: ${error.message}`);
@@ -114,6 +119,7 @@ const deleteMeeting = async (req, res) => {
   try {
     const meeting = await Meeting.findOneAndDelete({ _id: req.params.id, userId: req.user._id });
     if (!meeting) return res.status(404).json({ success: false, message: 'Meeting not found' });
+
     res.status(200).json({ success: true, data: {} });
   } catch (error) {
     console.error(`[Meeting DELETE Error]: ${error.message}`);
@@ -121,10 +127,13 @@ const deleteMeeting = async (req, res) => {
   }
 };
 
-// Retrieve STUN/TURN configuration
+// Endpoint to retrieve STUN/TURN configuration for the client securely
 const getIceServers = (req, res) => {
   const iceServers = [];
-  if (env.STUN_URL) iceServers.push({ urls: env.STUN_URL });
+  
+  const stunUrl = env.STUN_URL || 'stun:stun.l.google.com:19302';
+  iceServers.push({ urls: stunUrl });
+  
   if (env.TURN_URL && env.TURN_USERNAME && env.TURN_CREDENTIAL) {
     iceServers.push({
       urls: env.TURN_URL,
@@ -132,25 +141,55 @@ const getIceServers = (req, res) => {
       credential: env.TURN_CREDENTIAL
     });
   }
+
   res.status(200).json({ success: true, data: iceServers });
 };
 
-// Validate room code
+// Check if room code is valid
 const validateRoom = async (req, res) => {
   try {
-    const { roomCode } = req.params;
-    const meeting = await Meeting.findOne({ roomCode });
-    if (!meeting) return res.status(404).json({ success: false, message: 'Invalid room code' });
-    const { roomCode: rc, ...rest } = meeting.toObject ? meeting.toObject() : meeting;
-    res.status(200).json({ success: true, data: { meetingCode: rc, ...rest } });
+    const { roomCode: paramRoomCode } = req.params;
+    let meeting = await Meeting.findOne({ roomCode: paramRoomCode });
+    if (!meeting) {
+      const CalendarEvent = require('../models/CalendarEvent');
+      const calEvent = await CalendarEvent.findOne({ meetingLink: { $regex: paramRoomCode } });
+      
+      meeting = await Meeting.create({
+        userId: calEvent ? calEvent.userId : req.user._id,
+        title: calEvent ? calEvent.title : 'Instant Meeting',
+        description: calEvent ? calEvent.description : '',
+        roomCode: paramRoomCode,
+        status: 'ACTIVE'
+      });
+    }
+
+    // Get active participants currently in this meeting
+    const activeMembers = await MeetingMember.find({
+      meetingId: meeting._id,
+      leftAt: null,
+      isBlocked: false,
+      socketId: { $ne: null }
+    }).populate('userId', 'name email');
+
+    const participants = activeMembers.map(m => ({
+      userId: m.userId?._id || m.userId,
+      name: m.userId?.name || 'Participant',
+      role: m.role,
+    }));
+
+    const { roomCode, ...rest } = meeting.toObject ? meeting.toObject() : meeting;
+    res.status(200).json({
+      success: true,
+      data: {
+        meetingCode: roomCode,
+        ...rest,
+        participants
+      }
+    });
   } catch (error) {
+    console.error('[validateRoom Error]:', error.message);
     res.status(500).json({ success: false, message: 'Server error validating room' });
   }
 };
 
 module.exports = { getMeetings, getMeeting, createMeeting, updateMeeting, deleteMeeting, getIceServers, validateRoom };
-const getMeetings = async (req, res) => {
-  try {
-    const page = parseInt(req.query.page, 10) || 1;
-    const limit = parseInt(req.query.limit, 10) || 20;
-    const skip = (page - 1) * limit;

@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { Dialog } from '@mui/material';
 import { useAuth } from '../context/AuthContext';
-import api from '../services/api';
+import api, { SOCKET_URL } from '../services/api';
 import AiPromptBox from '../components/ai/AiPromptBox';
 import { AiTasksDialog } from '../components/ai/AiResultDialog';
 import { useAi } from '../hooks/useAi';
@@ -568,7 +568,11 @@ export default function MeetingRoom() {
 
   const connectSocket = () => {
     if (socketRef.current) return;
-    socketRef.current = io('/', { path: '/socket.io', transports: ['polling', 'websocket'] });
+    socketRef.current = io(SOCKET_URL, {
+      path: '/socket.io',
+      transports: ['polling', 'websocket'],
+      withCredentials: true,
+    });
 
     socketRef.current.emit('join-room', roomCode, { id: user?.id || user?._id, name: user?.name || 'Participant' });
     

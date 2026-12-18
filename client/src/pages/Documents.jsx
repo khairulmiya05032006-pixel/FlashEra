@@ -25,7 +25,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import AiPromptBox from '../components/ai/AiPromptBox';
 import { useAi } from '../hooks/useAi';
 import { File, FileText, Image as ImageIcon, FileSpreadsheet } from 'lucide-react';
-import api from '../services/api';
+import api, { buildApiUrl } from '../services/api';
 
 function DocumentSkeleton() {
   return (
@@ -549,7 +549,7 @@ export default function Documents() {
                     <IconButton 
                       size="small" 
                       component="a" 
-                      href={`/api/documents/${doc._id}/download`} 
+                      href={buildApiUrl(`/documents/${doc._id}/download`)} 
                       download
                       sx={{ 
                         color: 'var(--color-text-muted)', 

@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef, useCallb
 import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext';
 import { notificationApi } from '../services/notificationApi';
+import { SOCKET_URL } from '../services/api';
 
 const NotificationContext = createContext(null);
 
@@ -42,9 +43,10 @@ export function NotificationProvider({ children }) {
     fetchNotifications();
 
     // Setup Socket.IO
-    socketRef.current = io('/', {
+    socketRef.current = io(SOCKET_URL, {
       path: '/socket.io',
       transports: ['polling', 'websocket'],
+      withCredentials: true,
     });
 
     socketRef.current.emit('register-user', userId);

@@ -1,13 +1,19 @@
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
-const session = require('express-session');
-const MongoStore = require('connect-mongo');
 const mongoSanitize = require('express-mongo-sanitize');
 const rateLimit = require('express-rate-limit');
 const env = require('./config/environment');
+const { sessionMiddleware, corsOriginValidator } = require('./config/session');
 
 const app = express();
+
+// Trust upstream reverse proxy (Render/Vercel TLS termination) so secure cookies work
+if (env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
@@ -39,7 +45,7 @@ app.use(helmet({
 }));
 
 app.use(cors({
-  origin: env.CLIENT_URL,
+  origin: corsOriginValidator,
   credentials: true
 }));
 
@@ -70,23 +76,7 @@ const limiter = rateLimit({
 app.use(limiter);
 
 // Session setup
-app.use(
-  session({
-    secret: env.SESSION_SECRET,
-    resave: false,
-    saveUninitialized: false,
-    store: MongoStore.create({
-      mongoUrl: env.MONGODB_URI,
-      collectionName: 'sessions',
-    }),
-    cookie: {
-      httpOnly: true,
-      secure: env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 1000 * 60 * 60 * 24 * 7 // 1 week
-    }
-  })
-);
+app.use(sessionMiddleware);
 
 const configRoutes = require('./routes/config');
 const authRoutes = require('./routes/auth');
@@ -124,15 +114,21 @@ app.use('/api/search', searchRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/settings', settingsRoutes);
 
-// Production Static Serving
+// Production Static Serving (only when frontend build exists alongside server)
 if (env.NODE_ENV === 'production') {
-  const path = require('path');
   const clientDist = path.join(__dirname, '../client/dist');
-  app.use(express.static(clientDist));
-  
-  app.get('*', (req, res) => {
-    res.sendFile(path.join(clientDist, 'index.html'));
-  });
+  const indexHtmlPath = path.join(clientDist, 'index.html');
+  if (fs.existsSync(indexHtmlPath)) {
+    app.use(express.static(clientDist));
+
+    app.get('*', (req, res) => {
+      res.sendFile(indexHtmlPath);
+    });
+  } else {
+    app.get('/', (req, res) => {
+      res.status(200).json({ success: true, service: 'FlashEra API', health: '/api/health' });
+    });
+  }
 }
 
 // Global Error Handler

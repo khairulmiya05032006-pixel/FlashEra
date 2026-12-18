@@ -6,6 +6,7 @@ import ChatSidebar from './ChatSidebar';
 import AttachContextModal from './AttachContextModal';
 import MessageBubble, { StreamingBubble } from './MessageBubble';
 import { chatApi } from '../../services/chatApi';
+import { buildApiUrl } from '../../services/api';
 import { useChatStream } from '../../hooks/chat/useChatStream';
 import { useAuth } from '../../context/AuthContext';
 import FlashEraLogo from '../common/FlashEraLogo';
@@ -260,7 +261,7 @@ export default function ChatLayout() {
     };
 
     await streamMessage({
-      url: `/api/chat/conversations/${currentId}/messages`,
+      url: buildApiUrl(`/chat/conversations/${currentId}/messages`),
       body,
       onChunk: (chunk) => setStreamData(prev => ({ ...prev, text: prev.text + chunk })),
       onDone: () => loadConversation(currentId),

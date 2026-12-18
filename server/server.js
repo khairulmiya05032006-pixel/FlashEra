@@ -3,8 +3,7 @@ const { Server } = require('socket.io');
 const app = require('./app');
 const env = require('./config/environment');
 const connectDB = require('./config/database');
-const session = require('express-session');
-const MongoStore = require('connect-mongo');
+const { sessionMiddleware, corsOriginValidator } = require('./config/session');
 const sanitizeHtml = require('sanitize-html');
 const MeetingMember = require('./models/MeetingMember');
 const Meeting = require('./models/Meeting');
@@ -15,23 +14,14 @@ const server = http.createServer(app);
 // Initialize Socket.IO with CORS settings
 const io = new Server(server, {
   cors: {
-    origin: env.CLIENT_URL,
+    origin: corsOriginValidator,
     credentials: true,
   },
 });
 
 app.set('io', io);
 
-// Session middleware (shared with Express)
-const sessionMiddleware = session({
-  secret: env.SESSION_SECRET,
-  resave: false,
-  saveUninitialized: false,
-  store: MongoStore.create({ mongoUrl: env.MONGODB_URI, collectionName: 'sessions' }),
-  cookie: { httpOnly: true, secure: env.NODE_ENV === 'production', sameSite: 'lax' },
-});
-
-// Attach session to each socket
+// Attach session to each socket using the shared session store and cookie policy
 io.use((socket, next) => {
   sessionMiddleware(socket.request, {}, next);
 });

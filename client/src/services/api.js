@@ -1,7 +1,28 @@
 import axios from 'axios';
 
+const rawApiUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const rawSocketUrl = (import.meta.env.VITE_SOCKET_URL || '').trim().replace(/\/+$/, '');
+
+export const API_BASE_URL = rawApiUrl
+  ? (rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl}/api`)
+  : '/api';
+
+export const SOCKET_URL = rawSocketUrl
+  || (rawApiUrl ? rawApiUrl.replace(/\/api$/, '') : '/');
+
+/**
+ * Resolve a relative API endpoint path against the configured backend origin.
+ */
+export function buildApiUrl(path = '') {
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  const withoutPrefix = cleanPath === '/api' || cleanPath.startsWith('/api/')
+    ? cleanPath.slice(4)
+    : cleanPath;
+  return `${API_BASE_URL}${withoutPrefix}`;
+}
+
 const api = axios.create({
-  baseURL: '/api',
+  baseURL: API_BASE_URL,
   withCredentials: true,
 });
 

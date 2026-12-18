@@ -29,9 +29,17 @@ export function useChatStream() {
         credentials: 'include'
       });
 
-      // FlashEra uses cookies for auth. We need credentials: 'include'. Let's override.
-      // Wait, FlashEra uses standard Axios which sends cookies if configured. We'll use 'include'.
-      
+      if (!response.ok || !response.body) {
+        let message = `Request failed (${response.status})`;
+        try {
+          const errBody = await response.json();
+          if (errBody?.message) message = errBody.message;
+        } catch {
+          // Ignore non-JSON error responses
+        }
+        throw new Error(message);
+      }
+
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';

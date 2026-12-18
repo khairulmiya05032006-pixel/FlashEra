@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const bcrypt = require('bcryptjs');
+const { clearSessionCookie } = require('../config/session');
 
 const register = async (req, res) => {
   try {
@@ -86,7 +87,7 @@ const logout = (req, res) => {
       return res.status(500).json({ success: false, message: 'Could not log out' });
     }
     
-    res.clearCookie('connect.sid'); // default session cookie name
+    clearSessionCookie(res);
     res.status(200).json({ success: true, message: 'Logged out successfully' });
   });
 };

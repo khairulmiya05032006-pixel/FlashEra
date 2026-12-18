@@ -5,6 +5,7 @@ const CalendarEvent = require('../models/CalendarEvent');
 const Document = require('../models/Document');
 const Notification = require('../models/Notification');
 const bcrypt = require('bcryptjs');
+const { clearSessionCookie } = require('../config/session');
 
 // Get all settings for current user
 const getSettings = async (req, res) => {
@@ -234,7 +235,7 @@ const deleteAccount = async (req, res) => {
 
     // Destroy session
     req.session.destroy((err) => {
-      res.clearCookie('connect.sid');
+      clearSessionCookie(res);
       return res.status(200).json({ success: true, message: 'Account deleted permanently' });
     });
   } catch (error) {

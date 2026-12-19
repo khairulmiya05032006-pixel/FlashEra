@@ -32,9 +32,9 @@ describe('api origin resolution', () => {
     );
   });
 
-  it('respects explicit VITE_SOCKET_URL override', async () => {
-    vi.stubEnv('VITE_API_URL', 'https://api.flashera.app/api/');
-    vi.stubEnv('VITE_SOCKET_URL', 'https://ws.flashera.app/');
+  it('respects explicit VITE_SOCKET_URL override and prepends https:// when omitted', async () => {
+    vi.stubEnv('VITE_API_URL', 'api.flashera.app/api/');
+    vi.stubEnv('VITE_SOCKET_URL', 'ws.flashera.app/');
     const mod = await import('./api');
 
     expect(mod.API_BASE_URL).toBe('https://api.flashera.app/api');

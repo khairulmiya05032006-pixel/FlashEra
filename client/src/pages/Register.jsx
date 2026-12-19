@@ -106,6 +106,7 @@ export default function Register() {
               <input 
                 type="text" 
                 required
+                autoComplete="name"
                 placeholder="Alex Mercer"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -123,6 +124,7 @@ export default function Register() {
               <input 
                 type="email" 
                 required
+                autoComplete="email"
                 placeholder="alex@company.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -141,6 +143,7 @@ export default function Register() {
                 type={showPassword ? 'text' : 'password'}
                 required
                 minLength={6}
+                autoComplete="new-password"
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -167,6 +170,7 @@ export default function Register() {
                 type={showPassword ? 'text' : 'password'}
                 required
                 minLength={6}
+                autoComplete="new-password"
                 placeholder="••••••••"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}

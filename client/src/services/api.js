@@ -1,14 +1,22 @@
 import axios from 'axios';
 
-const rawApiUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
-const rawSocketUrl = (import.meta.env.VITE_SOCKET_URL || '').trim().replace(/\/+$/, '');
+function normalizeBaseUrl(raw) {
+  const trimmed = (raw || '').trim().replace(/\/+$/, '');
+  if (!trimmed || trimmed === '/') return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith('/')) return trimmed;
+  return `https://${trimmed}`;
+}
+
+const rawApiUrl = normalizeBaseUrl(import.meta.env.VITE_API_URL);
+const rawSocketUrl = normalizeBaseUrl(import.meta.env.VITE_SOCKET_URL);
 
 export const API_BASE_URL = rawApiUrl
   ? (rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl}/api`)
   : '/api';
 
 export const SOCKET_URL = rawSocketUrl
-  || (rawApiUrl ? rawApiUrl.replace(/\/api$/, '') : '/');
+  || (rawApiUrl && !rawApiUrl.startsWith('/') ? rawApiUrl.replace(/\/api$/, '') : '/');
 
 /**
  * Resolve a relative API endpoint path against the configured backend origin.
